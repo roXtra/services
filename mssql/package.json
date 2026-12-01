@@ -27,13 +27,13 @@
     "@roxtra/processhub-sdk": "^9.147.0",
     "chai": "^6.3.0",
     "joi": "^18.3.2",
-    "mssql": "12.8.0",
+    "mssql": "12.8.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
-    "@types/mssql": "^12.3.0",
+    "@types/mssql": "^12.3.1",
     "@types/node": "^24.19.4",
     "@types/react": "^18.3.31",
     "@typescript/native": "npm:typescript@^7.0.2",
