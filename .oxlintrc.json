@@ -71,6 +71,7 @@
     "no-new-native-nonconstructor": "error",
     "no-nonoctal-decimal-escape": "error",
     "no-obj-calls": "error",
+    "no-proto": "error",
     "no-prototype-builtins": "error",
     "no-redeclare": "error",
     "no-regex-spaces": "error",
@@ -99,7 +100,9 @@
     "require-yield": "error",
     "use-isnan": "error",
     "valid-typeof": "error",
+    "react/jsx-no-script-url": "error",
     "react/jsx-no-target-blank": "error",
+    "react/no-danger": "error",
     "react/jsx-key": "error",
     "react/no-direct-mutation-state": "error",
     "no-array-constructor": "error",
@@ -114,6 +117,8 @@
       }
     ],
     "no-eval": "error",
+    "no-extend-native": "error",
+    "no-script-url": "error",
     "no-var": "error",
     "eqeqeq": [
       "error",
