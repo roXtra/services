@@ -154,8 +154,13 @@ export default tseslint.config(
       "*/disttests/",
     ],
   },
-  // Security findings are warnings; the existing lint errors remain blocking.
   eslintPluginSecurity.configs.recommended,
+  {
+    rules: {
+      "security/detect-bidi-characters": "error",
+      "security/detect-object-injection": "off",
+    },
+  },
   // Keep Prettier after the lint rules so formatting settings take precedence.
   {
     ...eslintPluginPrettier,
