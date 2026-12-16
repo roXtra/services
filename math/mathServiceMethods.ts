@@ -18,7 +18,8 @@ export default class MathServiceMethods {
     if (typeof value === "number" && Number.isFinite(value)) return value;
     if (typeof value === "string") {
       const text = value.trim();
-      if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) {
+      // Exclude non-decimal literals and empty text. Number validates the full decimal syntax.
+      if (/^[\d.eE+-]+$/.test(text)) {
         const number = Number(text);
         if (Number.isFinite(number)) return number;
       }

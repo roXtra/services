@@ -98,7 +98,9 @@ describe("services", () => {
       const fields = env.instanceDetails.extras.fieldContents!;
       fields.input = { type: "ProcessHubTextInput", value: " -2.5 " };
       expect(MathServiceMethods.getNumberFromField(env, "input")).to.equal(-2.5);
-      for (const value of ["", " ", "2kg", "2,5", "0x10", "1e999", "Infinity", NaN, Infinity, null, undefined]) {
+      fields.input = { type: "ProcessHubTextInput", value: "+1.5e2" };
+      expect(MathServiceMethods.getNumberFromField(env, "input")).to.equal(150);
+      for (const value of ["", " ", "2kg", "2,5", "0x10", "1.2.3", "+", "1e", "1e999", "Infinity", NaN, Infinity, null, undefined]) {
         fields.input = { type: "ProcessHubTextInput", value };
         expect(() => MathServiceMethods.getNumberFromField(env, "input")).to.throw("must contain a number");
       }
