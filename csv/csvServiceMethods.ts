@@ -2,23 +2,18 @@ import { IInstanceDetails } from "@roxtra/processhub-sdk/lib/instance/instancein
 
 export class CSVServiceMethods {
   public static query(objectArray: Record<string, unknown>[], queryString: string): Record<string, unknown>[] {
-    const result: Record<string, unknown>[] = [];
-    const queryArray = queryString.split("&").filter((condition) => condition.trim() !== "");
-    objectArray.forEach((object) => {
-      let isCandidate = true;
-      queryArray.forEach((query) => {
-        const arr = query.split("=");
-        const key = arr[0];
-        const value = arr[1];
-        if (!Object.hasOwn(object, key) || Reflect.get(object, key) !== value) {
-          isCandidate = false;
-        }
-      });
-      if (isCandidate) {
-        result.push(object);
+    const filters = queryString
+      .split("&")
+      .filter((condition) => condition.trim() !== "")
+      .map((condition) => condition.split("=", 2));
+
+    return objectArray.filter((row) => {
+      let matches = true;
+      for (const [key, value] of filters) {
+        if (!Object.hasOwn(row, key) || Reflect.get(row, key) !== value) matches = false;
       }
+      return matches;
     });
-    return result;
   }
 
   public static generateTable(rows: Array<Record<string, unknown>>): string {
