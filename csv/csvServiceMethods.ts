@@ -3,7 +3,7 @@ import { IInstanceDetails } from "@roxtra/processhub-sdk/lib/instance/instancein
 export class CSVServiceMethods {
   public static query(objectArray: Record<string, unknown>[], queryString: string): Record<string, unknown>[] {
     const result: Record<string, unknown>[] = [];
-    const queryArray = queryString.split("&");
+    const queryArray = queryString.split("&").filter((condition) => condition.trim() !== "");
     objectArray.forEach((object) => {
       let isCandidate = true;
       queryArray.forEach((query) => {

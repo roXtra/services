@@ -1,4 +1,5 @@
 import { assert, expect } from "chai";
+import MathServiceMethods from "./mathServiceMethods.js";
 import {
   addition,
   additionConfig,
@@ -66,6 +67,42 @@ describe("services", () => {
         assert.closeTo((env.instanceDetails.extras.fieldContents?.Ergebnis as IFieldValue).value as number, expResult, 0.0001);
       }
     }
+
+    for (const [operator, calculate, expected] of [
+      [operators.ADDITION, additionServiceLogic, 10],
+      [operators.SUBTRAKTION, subtraktionServiceLogic, 6],
+      [operators.MULTIPLIKATION, multiplikationServiceLogic, 16],
+      [operators.DIVISION, divisionServiceLogic, 4],
+    ] as const) {
+      it(`calculates with numeric text for ${operator}`, async () => {
+        const env = createEnvironment(operator, 8, 2);
+        const fields = env.instanceDetails.extras.fieldContents!;
+        fields.Feld_1 = { type: "ProcessHubTextInput", value: "8" };
+        fields.Feld_2 = { type: "ProcessHubTextInput", value: "2" };
+        await calculate(env);
+        expect(fields.Ergebnis?.value).to.equal(expected);
+        expect(fields.Feld_1.value).to.equal("8");
+      });
+    }
+
+    it("leaves the result unset when the divisor is text zero", async () => {
+      const env = createEnvironment(operators.DIVISION, 8, 2);
+      const fields = env.instanceDetails.extras.fieldContents!;
+      fields.Feld_2 = { type: "ProcessHubTextInput", value: "0" };
+      await divisionServiceLogic(env);
+      expect(fields.Ergebnis).to.equal(undefined);
+    });
+
+    it("accepts signed decimals and rejects empty, ambiguous and non-finite inputs", () => {
+      const env = createEnvironment(operators.ADDITION, 1, 2);
+      const fields = env.instanceDetails.extras.fieldContents!;
+      fields.input = { type: "ProcessHubTextInput", value: " -2.5 " };
+      expect(MathServiceMethods.getNumberFromField(env, "input")).to.equal(-2.5);
+      for (const value of ["", " ", "2kg", "2,5", "0x10", "1e999", "Infinity", NaN, Infinity, null, undefined]) {
+        fields.input = { type: "ProcessHubTextInput", value };
+        expect(() => MathServiceMethods.getNumberFromField(env, "input")).to.throw("must contain a number");
+      }
+    });
 
     // Addition Tests
     it("executes addition_a5185c7e-62f6-4f8c-8913-f28a95da0005", async () => {

@@ -15,7 +15,14 @@ export default class MathServiceMethods {
 
     const fields = environment.instanceDetails.extras.fieldContents;
     const value = Object.hasOwn(fields, fieldName) ? Reflect.get(fields, fieldName)?.value : undefined;
-    if (typeof value !== "number") throw new Error(`Field "${fieldName}" must contain a number`);
-    return value;
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+    if (typeof value === "string") {
+      const text = value.trim();
+      if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) {
+        const number = Number(text);
+        if (Number.isFinite(number)) return number;
+      }
+    }
+    throw new Error(`Field "${fieldName}" must contain a number`);
   }
 }

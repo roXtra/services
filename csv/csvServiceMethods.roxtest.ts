@@ -3,6 +3,18 @@ import { CSVServiceMethods } from "./csvServiceMethods.js";
 import { createEmptyTestServiceEnvironment } from "@roxtra/processhub-sdk/lib/test/testtools.js";
 
 describe("CSV field access", () => {
+  it("returns all rows when no filter is supplied", () => {
+    const rows = [{ name: "A" }, { name: "B" }];
+    expect(CSVServiceMethods.query(rows, "")).to.deep.equal(rows);
+    expect(CSVServiceMethods.query(rows, "&  &&")).to.deep.equal(rows);
+  });
+
+  it("ignores empty clauses but still checks every requested column and empty value", () => {
+    const rows = [{ name: "A", city: "" }, { name: "A", city: "B" }, { name: "C", city: "" }, { name: "A" }];
+    expect(CSVServiceMethods.query(rows, "&name=A&&city=&")).to.deep.equal([rows[0]]);
+    expect(CSVServiceMethods.query(rows, "missing=value&")).to.deep.equal([]);
+  });
+
   it("matches own columns and preserves missing cells in header order", () => {
     expect(CSVServiceMethods.query([{ name: "test" }], "toString=undefined")).to.deep.equal([]);
     expect(CSVServiceMethods.generateTable([{ a: 1, b: 2 }, { b: 3 }])).to.contain("<tr><th></th><th>3</th></tr>");
