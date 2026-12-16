@@ -153,7 +153,8 @@ export async function serviceLogic(
     type: "ProcessHubTextInput",
   };
 
-  environment.instanceDetails.extras.fieldContents[targetField] = newValue;
+  if (!targetField.trim()) throw new Error("Missing target field name");
+  Object.defineProperty(environment.instanceDetails.extras.fieldContents, targetField, { value: newValue, enumerable: true, writable: true, configurable: true });
 }
 
 export async function vorgangsnrAction(environment: IServiceTaskEnvironment): Promise<boolean> {

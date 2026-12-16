@@ -8,8 +8,8 @@ import Sinon from "sinon";
 
 describe("services", () => {
   // Create a mock service environment
-  function createEnvironment(bpmnXmlPath: string, bpmnTaskId: string): IServiceTaskEnvironment {
-    const env = createEmptyTestServiceEnvironment(fs.readFileSync(bpmnXmlPath, "utf8"));
+  function createEnvironment(bpmnTaskId: string): IServiceTaskEnvironment {
+    const env = createEmptyTestServiceEnvironment(fs.readFileSync("./testfiles/report-pdf-test.bpmn", "utf8"));
     env.instances.generateInstanceReport = Sinon.stub().returns(Promise.resolve({ doc: "test", fileName: "test.pdf" }));
     env.bpmnTaskId = bpmnTaskId;
     env.instanceDetails.extras.fieldContents = { UploadField: { type: "ProcessHubFileUpload", value: undefined } };
@@ -19,7 +19,7 @@ describe("services", () => {
 
   describe("uploadReport", () => {
     it("should throw an error if a field for the filename was configured but does not exist", async () => {
-      const env = createEnvironment("./testfiles/report-pdf-test.bpmn", "ServiceTask_F269D56AEDCBE5BB");
+      const env = createEnvironment("ServiceTask_F269D56AEDCBE5BB");
 
       try {
         await uploadReport(env, "draft_123", "pdf", "FileName");
@@ -30,7 +30,7 @@ describe("services", () => {
     });
 
     it("should read the report filename from field contents", async () => {
-      const env = createEnvironment("./testfiles/report-pdf-test.bpmn", "ServiceTask_F269D56AEDCBE5BB");
+      const env = createEnvironment("ServiceTask_F269D56AEDCBE5BB");
       env.instanceDetails.extras.fieldContents!["FileName"] = {
         type: "ProcessHubTextInput",
         value: "Report.pdf",
@@ -43,7 +43,7 @@ describe("services", () => {
 
     ["", undefined].forEach((filename) => {
       it("should use default filename if the report filename field is not configured", async () => {
-        const env = createEnvironment("./testfiles/report-pdf-test.bpmn", "ServiceTask_F269D56AEDCBE5BB");
+        const env = createEnvironment("ServiceTask_F269D56AEDCBE5BB");
         env.instanceDetails.extras.fieldContents!["FileName"] = {
           type: "ProcessHubTextInput",
           value: "Report.pdf",
@@ -57,8 +57,8 @@ describe("services", () => {
   });
 
   describe("initReportUploadField", () => {
-    function performReportTest(bpmnXmlPath: string, bpmnTaskId: string, url: string): string {
-      const env = createEnvironment(bpmnXmlPath, bpmnTaskId);
+    function performReportTest(bpmnTaskId: string, url: string): string {
+      const env = createEnvironment(bpmnTaskId);
 
       initReportUploadField(url, env.instanceDetails, "UploadField");
 
@@ -66,12 +66,12 @@ describe("services", () => {
     }
 
     it("execute report service test with correct result_8fd1ba08-f8a1-4caa-b685-27b3ee946037", () => {
-      const testStr = performReportTest("./testfiles/report-pdf-test.bpmn", "ServiceTask_F269D56AEDCBE5BB", "test/test");
+      const testStr = performReportTest("ServiceTask_F269D56AEDCBE5BB", "test/test");
       assert.equal(testStr, "test/test");
     });
 
     it("execute report service test with incorrect result_eba2198c-e8ae-4503-addf-c4aa22253297", () => {
-      const testStr = performReportTest("./testfiles/report-pdf-test.bpmn", "ServiceTask_F269D56AEDCBE5BB", "test/test");
+      const testStr = performReportTest("ServiceTask_F269D56AEDCBE5BB", "test/test");
       assert.notEqual(testStr, "not equal");
     });
   });

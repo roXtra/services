@@ -19,23 +19,16 @@ import { IServiceTaskEnvironment } from "@roxtra/processhub-sdk/lib/servicetask/
 import { createEmptyTestServiceEnvironment } from "@roxtra/processhub-sdk/lib/test/testtools.js";
 
 const operators = {
-  ADDITION: 0,
-  SUBTRAKTION: 1,
-  MULTIPLIKATION: 2,
-  DIVISION: 3,
-};
-
-const serviceTaskIDs = [
-  "ServiceTask_C479EDB7D2E3D038", // Addition-service id
-  "ServiceTask_7E48F9F434FFC8E0", // Subtraktion-service id
-  "ServiceTask_8A0A4BACC8498EBA", // Multiplikation-service id
-  "ServiceTask_134D60764565E6B9", // Division-service id
-];
+  ADDITION: "ServiceTask_C479EDB7D2E3D038",
+  SUBTRAKTION: "ServiceTask_7E48F9F434FFC8E0",
+  MULTIPLIKATION: "ServiceTask_8A0A4BACC8498EBA",
+  DIVISION: "ServiceTask_134D60764565E6B9",
+} as const;
 
 describe("services", () => {
   describe("math", () => {
-    function createEnvironment(bpmnXmlPath: string, bpmnTaskId: string, number1: number, number2: number): IServiceTaskEnvironment {
-      const env = createEmptyTestServiceEnvironment(fs.readFileSync(bpmnXmlPath, "utf8"));
+    function createEnvironment(bpmnTaskId: string, number1: number, number2: number): IServiceTaskEnvironment {
+      const env = createEmptyTestServiceEnvironment(fs.readFileSync("./testfiles/math-service.bpmn", "utf8"));
       env.bpmnTaskId = bpmnTaskId;
       // eslint-disable-next-line @typescript-eslint/naming-convention, @typescript-eslint/no-deprecated
       env.fieldContents = { Feld_1: { type: "ProcessHubNumber", value: number1 }, Feld_2: { type: "ProcessHubNumber", value: number2 } };
@@ -45,8 +38,8 @@ describe("services", () => {
       return env;
     }
 
-    async function executeMathTest(num1: number, num2: number, expResult: number, operator: number): Promise<void> {
-      const env = createEnvironment("./testfiles/math-service.bpmn", serviceTaskIDs[operator], num1, num2);
+    async function executeMathTest(num1: number, num2: number, expResult: number, operator: (typeof operators)[keyof typeof operators]): Promise<void> {
+      const env = createEnvironment(operator, num1, num2);
 
       switch (operator) {
         case operators.ADDITION:

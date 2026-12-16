@@ -1,4 +1,3 @@
-import { IFieldValue } from "@roxtra/processhub-sdk/lib/data/ifieldvalue.js";
 import { IInstanceDetails } from "@roxtra/processhub-sdk/lib/instance/instanceinterfaces.js";
 
 export class CSVServiceMethods {
@@ -11,7 +10,7 @@ export class CSVServiceMethods {
         const arr = query.split("=");
         const key = arr[0];
         const value = arr[1];
-        if (object[key] !== value) {
+        if (!Object.hasOwn(object, key) || Reflect.get(object, key) !== value) {
           isCandidate = false;
         }
       });
@@ -38,7 +37,7 @@ export class CSVServiceMethods {
     rows.forEach((row) => {
       table += "<tr>";
       keys.forEach((key) => {
-        table += "<th>" + String(row[key]) + "</th>";
+        table += "<th>" + String(Object.hasOwn(row, key) ? Reflect.get(row, key) : "") + "</th>";
       });
       table += "</tr>";
     });
@@ -46,20 +45,18 @@ export class CSVServiceMethods {
   }
 
   public static parseFieldsOfQuery(query: string, instance: IInstanceDetails): string {
-    let modifiedQuery = query;
-
     if (instance.extras.fieldContents === undefined) {
       throw new Error("fieldContents are undefined, cannot proceed!");
     }
 
-    while (modifiedQuery.includes("@@")) {
-      const pos1 = modifiedQuery.search("@@") + 2;
-      const subString = modifiedQuery.substring(pos1, modifiedQuery.length);
-      const pos2 = pos1 + subString.search("@@");
-      const fieldName = modifiedQuery.substring(pos1, pos2);
-
-      modifiedQuery = modifiedQuery.replace("@@" + fieldName + "@@", String((instance.extras.fieldContents[fieldName] as IFieldValue).value));
-    }
-    return modifiedQuery;
+    const fields = instance.extras.fieldContents;
+    return query.replace(/@@(.*?)@@/g, (placeholder, name: string) => {
+      const field = Object.hasOwn(fields, name) ? Reflect.get(fields, name) : undefined;
+      if (!field) throw new Error(`Missing query field "${name}"`);
+      const value = field.value;
+      if (value == null) return "";
+      if (typeof value === "string" || typeof value === "number" || typeof value === "boolean" || value instanceof Date) return String(value);
+      throw new Error(`Query field "${name}" must contain a scalar value`);
+    });
   }
 }

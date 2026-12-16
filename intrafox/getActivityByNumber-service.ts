@@ -1,4 +1,4 @@
-import { IFieldValue } from "@roxtra/processhub-sdk/lib/data/ifieldvalue.js";
+import { requireField } from "./fields.js";
 import { IInstanceDetails } from "@roxtra/processhub-sdk/lib/instance/instanceinterfaces.js";
 import { BpmnProcess } from "@roxtra/processhub-sdk/lib/process/bpmn/bpmnprocess.js";
 import { IServiceTaskEnvironment } from "@roxtra/processhub-sdk/lib/servicetask/servicetaskenvironment.js";
@@ -23,7 +23,7 @@ export async function serviceLogic(url: string, environment: IServiceTaskEnviron
   const activityNumberField = fields.find((f) => f.key === "activityNumber")?.value;
   const usernameField = fields.find((f) => f.key === "username")?.value;
 
-  if (token === undefined) {
+  if (typeof token === "undefined") {
     throw new Error("token is undefined, cannot proceed!");
   }
   if (activityNumberField === undefined) {
@@ -36,8 +36,8 @@ export async function serviceLogic(url: string, environment: IServiceTaskEnviron
     throw new Error("fieldContents are undefined, cannot proceed!");
   }
 
-  const activityNumber = ((instance.extras.fieldContents[activityNumberField] as IFieldValue).value as string).trim();
-  const username = ((instance.extras.fieldContents[usernameField] as IFieldValue).value as string).trim();
+  const activityNumber = (requireField(instance.extras.fieldContents, activityNumberField).value as string).trim();
+  const username = (requireField(instance.extras.fieldContents, usernameField).value as string).trim();
 
   await IntrafoxAPI.setGlobalActivityValues(url, username, token);
 

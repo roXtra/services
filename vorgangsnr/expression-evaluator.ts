@@ -104,7 +104,7 @@ function evaluateExpressionNode(node: jsep.Expression, context: ExpressionContex
         throw new Error("Invalid field access");
       }
       const propertyKey = String(property);
-      return Object.hasOwn(object, propertyKey) ? (object as Record<string, unknown>)[propertyKey] : undefined;
+      return Object.hasOwn(object, propertyKey) ? Reflect.get(object, propertyKey) : undefined;
     }
     case "UnaryExpression": {
       const unary = node as jsep.UnaryExpression;

@@ -34,8 +34,8 @@ describe("services", () => {
         updated_at: "",
       };
 
-      async function createTestEnv(fileName: string) {
-        const env = createEmptyTestServiceEnvironment(await fs.readFile(fileName, "utf8"));
+      function createTestEnv(bpmnXml: string) {
+        const env = createEmptyTestServiceEnvironment(bpmnXml);
         env.bpmnTaskId = "ServiceTask_FC67E858BA85192A";
         env.instanceDetails.extras.fieldContents!["SignaturId"] = { type: "ProcessHubTextInput", value: mockSignatureResponse.id };
         const uploadInstanceAttachmentStub = sinon.stub(env.instances, "uploadAttachment");
@@ -52,7 +52,7 @@ describe("services", () => {
           deleteDocument: sinon.stub(),
         };
 
-        const { env, uploadInstanceAttachmentStub } = await createTestEnv("./testfiles/skribble-service-deletefile.bpmn");
+        const { env, uploadInstanceAttachmentStub } = createTestEnv(await fs.readFile("./testfiles/skribble-service-deletefile.bpmn", "utf8"));
 
         await serviceLogic(env, skribbleApi);
 
@@ -80,7 +80,7 @@ describe("services", () => {
           deleteDocument: sinon.stub(),
         };
 
-        const { env, uploadInstanceAttachmentStub } = await createTestEnv("./testfiles/skribble-service.bpmn");
+        const { env, uploadInstanceAttachmentStub } = createTestEnv(await fs.readFile("./testfiles/skribble-service.bpmn", "utf8"));
 
         await serviceLogic(env, skribbleApi);
 

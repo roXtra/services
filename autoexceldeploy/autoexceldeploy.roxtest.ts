@@ -1,4 +1,5 @@
 import { expect } from "chai";
+import { isTimerStart } from "./autoexceldeploy-service.js";
 import { autoexceldeploy, autoExcelDeployServiceLogic } from "./main.js";
 import { formatDateOnly, getFieldKey, getLaneKey, getResolvedValue, toStr } from "./utils/field-resolver.js";
 import { applyViewFilters, IGridOptions } from "./utils/view-filters.js";
@@ -639,5 +640,15 @@ describe("Test full process: filter > sort > instanceToRow > generateXLSXFromRow
 
     // Third data row (row 4) = BBB002
     expect((sheet["A4"] as { v?: unknown })?.v).to.equal("bbb002");
+  });
+});
+
+describe("isTimerStart", () => {
+  it("uses only the exact start ID and its own event definitions", () => {
+    const events = [{ id: "Startx1" }, { id: "Start.1", eventDefinitions: [{ $type: "bpmn:TimerEventDefinition" }] }];
+    expect(isTimerStart(events, "Start.1")).to.equal(true);
+    expect(isTimerStart(events, "Startx1")).to.equal(false);
+    expect(isTimerStart(events, "Start.*")).to.equal(false);
+    expect(isTimerStart(events, "Start")).to.equal(false);
   });
 });

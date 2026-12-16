@@ -158,7 +158,10 @@ export function resolveFieldDisplayValue(value: FieldValueType | null | undefine
       if (value != null && value !== undefined && "radioButtons" in value && "selectedRadio" in value) {
         const rb = value as IRadioButtonGroupFieldValue;
         const idx = rb.selectedRadio;
-        if (idx != null && idx !== undefined && rb.radioButtons[idx] != null && rb.radioButtons[idx] !== undefined) return rb.radioButtons[idx].name;
+        if (idx != null && idx >= 0 && Number.isInteger(idx)) {
+          const selected = rb.radioButtons.at(idx);
+          if (selected) return selected.name;
+        }
       }
       return tl("keine Auswahl", options.language);
     }
@@ -272,13 +275,7 @@ export function getResolvedValue(instance: IInstanceDetails, fieldKey: string, o
 
     // Field contents (extras.fieldContents with base64-encoded field keys)
     if (fieldKey.startsWith(FIELD_KEY_PREFIX)) {
-      const fieldContentsByKey = Object.fromEntries(
-        Object.entries(fc).map(([name, value]) => {
-          const typedValue = value as { value: FieldValueType | null | undefined; type: FieldType };
-          return [getFieldKey(name, typedValue.type), typedValue];
-        }),
-      );
-      const fieldValue = fieldContentsByKey[fieldKey] as { value: FieldValueType | null | undefined; type: FieldType } | undefined;
+      const fieldValue = Object.entries(fc).find(([name, value]) => value && getFieldKey(name, value.type) === fieldKey)?.[1];
       if (fieldValue !== undefined) {
         return resolveFieldDisplayValue(fieldValue.value, fieldValue.type, instance, options);
       }
@@ -302,7 +299,7 @@ export function getResolvedValue(instance: IInstanceDetails, fieldKey: string, o
       const assessments = instance.riskAssessments ?? [];
       const first = assessments[0];
       if (!first) return "";
-      const val = first.assessments[dimensionId];
+      const val = Object.hasOwn(first.assessments, dimensionId) ? Reflect.get(first.assessments, dimensionId) : undefined;
       if (val == null) return "";
       if (isText) {
         const keyIndex = Object.keys(first.assessments).indexOf(dimensionId);
@@ -315,7 +312,7 @@ export function getResolvedValue(instance: IInstanceDetails, fieldKey: string, o
     // Lane/role owner fields
     if (fieldKey.startsWith(LANE_KEY_PREFIX)) {
       const laneId = fieldKey.replace(LANE_KEY_PREFIX, "");
-      const owners = roleOwners[laneId];
+      const owners = Object.hasOwn(roleOwners, laneId) ? Reflect.get(roleOwners, laneId) : undefined;
       return owners && owners.length > 0 ? owners.map((o) => o.displayName || o.memberId).join(", ") : "";
     }
 

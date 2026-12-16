@@ -33,16 +33,17 @@ export async function serviceLogic(environment: IServiceTaskEnvironment): Promis
     throw new Error("fieldContents are undefined, cannot proceed with service!");
   }
 
-  if (((environment.instanceDetails.extras.fieldContents[numberField2] as IFieldValue).value as number) === 0) {
+  const divisor = MathServiceMethods.getNumberFromField(environment, numberField2);
+  if (divisor === 0) {
     return;
   }
 
   const newValue: IFieldValue = {
-    value: MathServiceMethods.getNumberFromField(environment, numberField1) / MathServiceMethods.getNumberFromField(environment, numberField2),
+    value: MathServiceMethods.getNumberFromField(environment, numberField1) / divisor,
     type: "ProcessHubNumber",
   };
 
-  environment.instanceDetails.extras.fieldContents[targetField] = newValue;
+  MathServiceMethods.setResult(environment, targetField, newValue);
 }
 
 export async function division(environment: IServiceTaskEnvironment): Promise<boolean> {

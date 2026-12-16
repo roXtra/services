@@ -24,7 +24,7 @@ export async function serviceLogic(environment: IServiceTaskEnvironment): Promis
 
   const fields = config.fields;
   const instance = environment.instanceDetails;
-  const fieldContents = instance.extras.fieldContents || {};
+  const fieldContents = (instance.extras.fieldContents ??= {});
 
   const { sharepointUrl, tenantId, clientId, certThumbprint, certBuffer, fileUrl } = await checkSharePointServiceConfig(fields, language);
 
@@ -32,7 +32,8 @@ export async function serviceLogic(environment: IServiceTaskEnvironment): Promis
   if (!targetField) {
     throw new BpmnError(ErrorCode.ConfigInvalid, tl("Ergebnisfeld fehlt.", language));
   }
-  if (fieldContents[targetField] && fieldContents[targetField]?.type !== "ProcessHubFileUpload") {
+  const existing = Object.hasOwn(fieldContents, targetField) ? Reflect.get(fieldContents, targetField) : undefined;
+  if (existing && existing.type !== "ProcessHubFileUpload") {
     throw new BpmnError(ErrorCode.ConfigInvalid, tl("Ergebnisfeld ist nicht vom Typ Dateianhang.", language));
   }
 
@@ -51,10 +52,13 @@ export async function serviceLogic(environment: IServiceTaskEnvironment): Promis
     const url = await environment.instances.uploadAttachment(instance.instanceId, fileName, fileContents);
 
     if (url) {
-      fieldContents[targetField] = fieldContents[targetField] || { type: "ProcessHubFileUpload", value: [] };
-      const targetFieldValue = fieldContents[targetField] as { type: "ProcessHubFileUpload"; value: string[] | undefined };
-      targetFieldValue.value = targetFieldValue.value || [];
-      targetFieldValue.value.push(url);
+      if (existing) {
+        const attachments = (existing.value as string[] | undefined) ?? [];
+        attachments.push(url);
+        existing.value = attachments;
+      } else {
+        Object.defineProperty(fieldContents, targetField, { value: { type: "ProcessHubFileUpload", value: [url] }, enumerable: true, writable: true, configurable: true });
+      }
     }
   } catch (error) {
     environment.logger.error("Error uploading attachment to instance " + String(error));

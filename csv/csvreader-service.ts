@@ -38,7 +38,10 @@ export async function serviceLogic(environment: IServiceTaskEnvironment): Promis
     throw new BpmnError(ErrorCodes.FILE_ERROR, tl(`Es konnte keine CSV oder XLSX Datei unter dem Pfad ${filePath} gefunden werden.`, language));
   }
 
-  const json = XLSX.utils.sheet_to_json<Record<string, unknown>>(xlsxfile.Sheets[sheetName]);
+  if (!xlsxfile.SheetNames.includes(sheetName) || !Object.hasOwn(xlsxfile.Sheets, sheetName)) {
+    throw new BpmnError(ErrorCodes.FILE_ERROR, tl(`Das Arbeitsblatt mit dem Namen ${sheetName} konnte nicht gefunden werden.`, language));
+  }
+  const json = XLSX.utils.sheet_to_json<Record<string, unknown>>(Reflect.get(xlsxfile.Sheets, sheetName));
   if (json.length === 0) throw new BpmnError(ErrorCodes.FILE_ERROR, tl(`Das Arbeitsblatt mit dem Namen ${sheetName} enthält keine Daten.`, language));
 
   query = CSVServiceMethods.parseFieldsOfQuery(query, instance);

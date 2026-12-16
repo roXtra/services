@@ -1,4 +1,4 @@
-import { IFieldValue } from "@roxtra/processhub-sdk/lib/data/ifieldvalue.js";
+import { requireField } from "./fields.js";
 import { IInstanceDetails } from "@roxtra/processhub-sdk/lib/instance/instanceinterfaces.js";
 import { BpmnProcess } from "@roxtra/processhub-sdk/lib/process/bpmn/bpmnprocess.js";
 import { IServiceTaskEnvironment } from "@roxtra/processhub-sdk/lib/servicetask/servicetaskenvironment.js";
@@ -25,7 +25,7 @@ export async function serviceLogic(environment: IServiceTaskEnvironment): Promis
 
   if (selectField !== undefined) {
     // Get the value of a selected field
-    const selectFieldValue = (environment.instanceDetails.extras.fieldContents?.[selectField] as IFieldValue).value as string;
+    const selectFieldValue = requireField(environment.instanceDetails.extras.fieldContents, selectField).value as string;
     console.log(selectFieldValue);
   }
   return instance;

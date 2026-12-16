@@ -19,7 +19,9 @@ export async function serviceLogic(environment: IServiceTaskEnvironment, docusig
   if (!envelopeIdFieldName) {
     throw new BpmnError(ErrorCode.ConfigInvalid, "Envelope ID field is not configured.");
   }
-  const envelopeIdField = environment.instanceDetails.extras.fieldContents?.[envelopeIdFieldName];
+  const envelopeIdField = Object.hasOwn(environment.instanceDetails.extras.fieldContents, envelopeIdFieldName)
+    ? Reflect.get(environment.instanceDetails.extras.fieldContents, envelopeIdFieldName)
+    : undefined;
   if (!envelopeIdField || envelopeIdField.type !== "ProcessHubTextInput") {
     throw new BpmnError(ErrorCode.ConfigInvalid, `Field "${envelopeIdFieldName}" is not a valid text input field.`);
   }
@@ -49,10 +51,12 @@ export async function serviceLogic(environment: IServiceTaskEnvironment, docusig
   const fileName = `${envelopeId}.pdf`;
   const url = await environment.instances.uploadAttachment(environment.instanceDetails.instanceId, fileName, buffer);
 
-  environment.instanceDetails.extras.fieldContents[targetFieldName] = {
-    type: "ProcessHubFileUpload",
-    value: [url],
-  };
+  Object.defineProperty(environment.instanceDetails.extras.fieldContents, targetFieldName, {
+    value: { type: "ProcessHubFileUpload", value: [url] },
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
   environment.logger.info(`Signed document saved to field "${targetFieldName}".`);
 
   const deleteDocumentFromDocuSign = config.fields.find((f) => f.key === "deleteDocumentFromDocuSign")?.value || "nodelete";
@@ -70,7 +74,7 @@ export async function serviceLogic(environment: IServiceTaskEnvironment, docusig
 }
 
 export async function downloadFile(environment: IServiceTaskEnvironment, configPath: string): Promise<boolean> {
-  const configFile = await readConfigFile(configPath);
+  const configFile = await readConfigFile(configPath, environment.logger);
   environment.logger.info(`Using DocuSign base URL: ${configFile.baseUrl}, accountId: ${configFile.accountId}`);
   const docusignApi = new DocusignApi(configFile.baseUrl, configFile.accountId, configFile.integrationKey, configFile.userId, configFile.oauthBasePath, configFile.privateKey);
 

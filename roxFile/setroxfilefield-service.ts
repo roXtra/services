@@ -4,7 +4,7 @@ import JSONQuery from "json-query";
 import { IRoXtraFileApi } from "./iroxtrafileapi.js";
 import { IInstanceDetails } from "@roxtra/processhub-sdk/lib/instance/instanceinterfaces.js";
 import { BpmnError, ErrorCode } from "@roxtra/processhub-sdk/lib/instance/bpmnerror.js";
-import { IFieldValue } from "@roxtra/processhub-sdk/lib/data/ifieldvalue.js";
+import { requireField } from "./fields.js";
 import { IServiceTaskEnvironment, getFields } from "@roxtra/processhub-sdk/lib/servicetask/servicetaskenvironment.js";
 
 let APIUrl: string;
@@ -54,7 +54,7 @@ function parseFileID(fieldID: string, environment: IServiceTaskEnvironment): str
 
   if (fieldIDSplit.length > 1) {
     fieldID = fieldIDSplit[1].trim();
-    return (environment.instanceDetails.extras.fieldContents?.[fieldID] as IFieldValue).value as string;
+    return requireField(environment.instanceDetails.extras.fieldContents, fieldID).value as string;
   } else {
     return fieldID.trim();
   }
@@ -99,7 +99,7 @@ export async function serviceLogic(environment: IServiceTaskEnvironment, roxFile
   }
 
   // Get the value of a selected field
-  const value = (environment.instanceDetails.extras.fieldContents?.[valueField] as IFieldValue).value as string;
+  const value = requireField(environment.instanceDetails.extras.fieldContents, valueField).value as string;
 
   fileId = parseFileID(fileId, environment);
 
