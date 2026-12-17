@@ -40,7 +40,7 @@
     "copyfiles": "^2.4.1",
     "directory-tree": "^3.9.0",
     "eslint": "9.39.2",
-    "eslint-config-prettier": "^10.1.9",
+    "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-no-only-tests": "^3.4.0",
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-react": "^7.37.5",
