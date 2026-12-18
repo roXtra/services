@@ -37,7 +37,7 @@ export async function executeQueryNoReturn(environment: IServiceTaskEnvironment,
   if (user === undefined) {
     throw new Error("user is undefined, cannot proceed with service!");
   }
-  if (password === undefined) {
+  if (typeof password === "undefined") {
     throw new Error("password is undefined, cannot proceed with service!");
   }
   if (serviceName === undefined) {

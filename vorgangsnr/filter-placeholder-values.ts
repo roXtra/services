@@ -26,21 +26,20 @@ export function quoteFilterPlaceholderValues(
 ): string {
   let safeFilter = filter.replace(/instance\['([^'\]]*)'\]/g, (placeholder, key: string) => {
     if (!key) return placeholder;
-    const value = key === "instanceId" ? instance.instanceId.toLowerCase() : (instance as unknown as Record<string, unknown>)[key];
+    const value = key === "instanceId" ? instance.instanceId.toLowerCase() : Object.hasOwn(instance, key) ? Reflect.get(instance, key) : undefined;
     return serializeFilterString(value);
   });
 
   const lanes = process.getLanes(false);
   const getRoleOwner = (roleName: string) => {
     const laneId = lanes.find((lane) => lane.name === roleName)?.id;
-    return laneId ? roleOwners[laneId]?.[0] : undefined;
+    return laneId && Object.hasOwn(roleOwners, laneId) ? Reflect.get(roleOwners, laneId)?.[0] : undefined;
   };
 
-  safeFilter = safeFilter.replace(/role\['([^'\]]*)'\]\.fields\.([a-zA-Z0-9]+)?/g, (placeholder) => {
-    const [, roleName, fieldId] = /^role\['([^'\]]*)'\]\.fields\.([a-zA-Z0-9]+)?$/.exec(placeholder) ?? [];
-    if (roleName === undefined || fieldId === undefined) return serializeFilterString("");
+  safeFilter = safeFilter.replace(/role\['([^'\]]*)'\]\.fields\.([a-zA-Z0-9]*)/g, (placeholder, roleName: string, fieldId: string) => {
+    if (!fieldId) return serializeFilterString("");
     const userFields = (getRoleOwner(roleName)?.user as unknown as { fields?: Record<string, unknown> } | undefined)?.fields;
-    const rawValue = userFields?.[fieldId];
+    const rawValue = userFields && Object.hasOwn(userFields, fieldId) ? Reflect.get(userFields, fieldId) : undefined;
     let value = filterValueToText(rawValue);
     const userField = userFieldsConfig.fields.find((field) => field.id === fieldId);
     if (userField?.type === "select") {
@@ -49,17 +48,14 @@ export function quoteFilterPlaceholderValues(
     return serializeFilterString(value);
   });
 
-  safeFilter = safeFilter.replace(/[{]\s?role\[['"]?(.+?)['"]?\][\s]?[}]/g, (placeholder) => {
-    const [, roleName] = /^[{]\s?role\[['"]?(.+?)['"]?\][\s]?[}]$/.exec(placeholder) ?? [];
-    return serializeFilterString(roleName === undefined ? "" : getRoleOwner(roleName)?.displayName);
+  safeFilter = safeFilter.replace(/[{]\s?role\[['"]?(.+?)['"]?\][\s]?[}]/g, (placeholder, roleName: string) => {
+    return serializeFilterString(getRoleOwner(roleName)?.displayName);
   });
 
-  return safeFilter.replace(/role\['([^'\]]*)'\](?:\.(firstName|lastName|displayName|mail))?/g, (placeholder) => {
-    const [, roleName, property] = /^role\['([^'\]]*)'\](?:\.(firstName|lastName|displayName|mail))?$/.exec(placeholder) ?? [];
-    if (roleName === undefined) return serializeFilterString("");
+  return safeFilter.replace(/role\['([^'\]]*)'\](?:\.(firstName|lastName|displayName|mail))?/g, (placeholder, roleName: string, property: string | undefined) => {
     const owner = getRoleOwner(roleName);
     const user = owner?.user as unknown as Record<string, unknown> | undefined;
-    const value = property && user ? user[property] : owner?.displayName;
+    const value = property && user ? Reflect.get(user, property) : owner?.displayName;
     return serializeFilterString(value);
   });
 }

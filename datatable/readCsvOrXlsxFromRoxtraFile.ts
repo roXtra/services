@@ -2,7 +2,7 @@ import { IServiceTaskEnvironment } from "@roxtra/processhub-sdk/lib/servicetask/
 import { BpmnError, ErrorCode } from "@roxtra/processhub-sdk/lib/instance/bpmnerror.js";
 import { tl } from "@roxtra/processhub-sdk/lib/tl.js";
 import { IDataTableFieldValue } from "@roxtra/processhub-sdk/lib/data/fields/datatable.js";
-import { checkResultField, loadConfig, readFileData } from "./common.js";
+import { checkResultField, loadConfig, readFileData, setTableResult } from "./common.js";
 import { ReadXlsxApi } from "./readXlsxApi.js";
 
 /**
@@ -45,12 +45,6 @@ export async function readCsvOrXlsxFile(environment: IServiceTaskEnvironment, re
 
   const fieldValue = readFileData(environment, language, rowFilter, fieldConfig, sheetName, file);
 
-  const instance = environment.instanceDetails;
-  const fieldContents = instance.extras.fieldContents || {};
-
-  fieldContents[dataTableField] = {
-    type: "ProcessHubDataTable",
-    value: fieldValue,
-  };
+  setTableResult(environment, dataTableField, fieldValue);
   return fieldValue;
 }

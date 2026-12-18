@@ -39,7 +39,7 @@ export async function serviceLogic(environment: IServiceTaskEnvironment): Promis
     type: "ProcessHubNumber",
   };
 
-  environment.instanceDetails.extras.fieldContents[targetField] = newValue;
+  MathServiceMethods.setResult(environment, targetField, newValue);
 }
 
 export async function addition(environment: IServiceTaskEnvironment): Promise<boolean> {

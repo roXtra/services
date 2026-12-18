@@ -1,7 +1,7 @@
 import { IServiceTaskEnvironment } from "@roxtra/processhub-sdk/lib/servicetask/servicetaskenvironment.js";
 import { BpmnError, ErrorCode } from "@roxtra/processhub-sdk/lib/instance/bpmnerror.js";
 import { tl } from "@roxtra/processhub-sdk/lib/tl.js";
-import { DataTableErrorCode, checkResultField, getPhysicalPath, loadConfig, readFileData } from "./common.js";
+import { DataTableErrorCode, checkResultField, getPhysicalPath, loadConfig, readFileData, setTableResult } from "./common.js";
 
 /**
  * This is the main service entry point for this action
@@ -24,7 +24,7 @@ export async function readXlsxFromAttachment(environment: IServiceTaskEnvironmen
     throw new BpmnError(ErrorCode.ConfigInvalid, tl("Das Eingabefeld ist nicht konfiguriert.", language));
   }
   const fieldContents = environment.instanceDetails.extras.fieldContents || {};
-  const inputFieldContent = fieldContents[inputField];
+  const inputFieldContent = Object.hasOwn(fieldContents, inputField) ? Reflect.get(fieldContents, inputField) : undefined;
   if (!inputFieldContent) {
     throw new BpmnError(DataTableErrorCode.INPUT_FIELD_ERROR, tl("Das Eingabefeld ist nicht vorhanden.", language));
   }
@@ -45,10 +45,7 @@ export async function readXlsxFromAttachment(environment: IServiceTaskEnvironmen
 
   const fieldValue = readFileData(environment, language, rowFilter, fieldConfig, sheetName, filePath);
 
-  fieldContents[dataTableField] = {
-    type: "ProcessHubDataTable",
-    value: fieldValue,
-  };
+  setTableResult(environment, dataTableField, fieldValue);
   await environment.instances.updateInstance(environment.instanceDetails);
 
   return true;

@@ -20,7 +20,8 @@ export async function uploadReport(
 
   let fileName: string | undefined;
   if (fileNameFieldName) {
-    const filenameField = instance.extras.fieldContents?.[fileNameFieldName];
+    const fields = instance.extras.fieldContents;
+    const filenameField = fields && Object.hasOwn(fields, fileNameFieldName) ? Reflect.get(fields, fileNameFieldName) : undefined;
     if (filenameField?.type !== "ProcessHubTextInput") {
       throw new BpmnError(BpmnErrorCode.ConfigInvalid, `The field ${fileNameFieldName} does not exist or is not a text input field.`);
     }
@@ -38,14 +39,13 @@ export async function uploadReport(
 
 export function initReportUploadField(url: string, instance: IInstanceDetails, reportFieldName: string): void {
   if (url && url.length > 0) {
-    if (instance.extras.fieldContents?.[reportFieldName] == null) {
-      if (instance.extras.fieldContents === undefined) {
-        instance.extras.fieldContents = {};
-      }
-      instance.extras.fieldContents[reportFieldName] = { type: "ProcessHubFileUpload", value: undefined };
+    const fields = (instance.extras.fieldContents ??= {});
+    const target = Object.hasOwn(fields, reportFieldName) ? Reflect.get(fields, reportFieldName) : undefined;
+    if (target) {
+      target.value = [url];
+    } else {
+      Object.defineProperty(fields, reportFieldName, { value: { type: "ProcessHubFileUpload", value: [url] }, enumerable: true, configurable: true, writable: true });
     }
-    // The property environment.instanceDetails.extras.fieldContents[targetField] is definitely assigned here as it is checked or initialized in the lines above
-    instance.extras.fieldContents[reportFieldName].value = [url];
   } else {
     throw new BpmnError(ErrorCodes.ATTACHMENT_ERROR, "Der Bericht konnte dem Vorgang nicht angehängt werden.");
   }

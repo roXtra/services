@@ -50,12 +50,12 @@ export async function generateXLSX(instances: IInstanceDetails[], viewColumns: I
  * and computed fields (link, idLowercase, state).
  */
 export function instanceToRow(instance: IInstanceDetails, viewColumns: IBaseStateColumn[], options: IGenerateXLSXOptions): Record<number, unknown> {
-  const row: Record<number, unknown> = {};
+  const row: unknown[] = [];
 
   const instanceId = instance.instanceId;
   const workspaceId = instance.workspaceId;
 
-  for (const [index, col] of viewColumns.entries()) {
+  for (const col of viewColumns) {
     const fieldKey = col.field;
 
     // Link: URL construction requires backend URL + module + instance context
@@ -65,19 +65,15 @@ export function instanceToRow(instance: IInstanceDetails, viewColumns: IBaseStat
       (options.module.name === "audit" && fieldKey === DefaultColumns.title.field)
     ) {
       const url = `${getBackendUrl()}/${options.module.urlPrefix}/i/${workspaceId}/${instanceId}`;
-      const getLabel = () => {
-        if (fieldKey === DefaultColumns.riskTitle.field) return instance.title;
-        if (fieldKey === DefaultColumns.title.field) return instance.title;
-        return "Link";
-      };
-      row[index] = { xlsxUrl: url, label: getLabel() };
+      const label = fieldKey === DefaultColumns.link.field ? "Link" : instance.title;
+      row.push({ xlsxUrl: url, label });
       continue;
     }
 
     // All other fields: field_*, lane_*, dimension*, state, todos, dates, instance properties
-    row[index] = getResolvedValue(instance, fieldKey, options);
+    row.push(getResolvedValue(instance, fieldKey, options));
   }
-  return row;
+  return { ...row };
 }
 
 /**
@@ -111,7 +107,7 @@ export async function generateXLSXFromRows(rows: Record<number, unknown>[], view
   // Data rows
   const dataRows: WorkbookSheetRow[] = rows.map((row) => ({
     cells: headers.map((header, colIndex): WorkbookSheetRowCell => {
-      const value = row[colIndex];
+      const value = Object.hasOwn(row, colIndex) ? Reflect.get(row, colIndex) : undefined;
       if (isHyperlink(value)) {
         // Escape double quotes inside url/label to avoid breaking the formula
         const safeUrl = value.xlsxUrl.replace(/"/g, "'");

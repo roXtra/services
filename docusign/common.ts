@@ -2,7 +2,8 @@ import { BpmnProcess } from "@roxtra/processhub-sdk/lib/process/bpmn/bpmnprocess
 import { IServiceTaskEnvironment } from "@roxtra/processhub-sdk/lib/servicetask/servicetaskenvironment.js";
 import { tl } from "@roxtra/processhub-sdk/lib/tl.js";
 import { BpmnError, ErrorCode } from "@roxtra/processhub-sdk/lib/instance/bpmnerror.js";
-import fs from "fs/promises";
+import Joi from "joi";
+import { readConfigFile as readServiceConfig } from "@roxtra/processhub-sdk/lib/servicetask/configfile.js";
 
 export const stringifyErr = (e: unknown) => JSON.stringify(e, Object.getOwnPropertyNames(e));
 
@@ -19,23 +20,28 @@ export async function loadConfig(environment: IServiceTaskEnvironment, language:
   return { config, bpmnProcess };
 }
 
-export async function readConfigFile(configPath: string) {
-  let configFile: {
-    accountId: string;
-    userId: string;
-    integrationKey: string;
-    privateKey: string;
-    baseUrl: string;
-    oauthBasePath: string;
-    callbackUrlBase: string;
-  } = { accountId: "", userId: "", integrationKey: "", privateKey: "", baseUrl: "", oauthBasePath: "", callbackUrlBase: "" };
-  try {
-    configFile = JSON.parse(await fs.readFile(configPath, "utf8"));
-  } catch (e) {
-    throw new BpmnError(ErrorCode.ConfigInvalid, "Failed to read config file: " + stringifyErr(e));
-  }
-  if (!configFile.accountId || !configFile.userId || !configFile.integrationKey || !configFile.privateKey || !configFile.baseUrl || !configFile.oauthBasePath) {
-    throw new BpmnError(ErrorCode.ConfigInvalid, "Config file is missing required fields: accountId, userId, integrationKey, privateKey, baseUrl, oauthBasePath.");
-  }
-  return configFile;
+interface ISignatureConfig {
+  accountId: string;
+  userId: string;
+  integrationKey: string;
+  privateKey: string;
+  baseUrl: string;
+  oauthBasePath: string;
+  callbackUrlBase?: string;
+}
+
+const signatureConfigSchema = Joi.object<ISignatureConfig>({
+  accountId: Joi.string().required(),
+  userId: Joi.string().required(),
+  integrationKey: Joi.string().required(),
+  privateKey: Joi.string().required(),
+  baseUrl: Joi.string().required(),
+  oauthBasePath: Joi.string().required(),
+  callbackUrlBase: Joi.string().allow(""),
+}).unknown(true);
+
+export async function readConfigFile(configPath: string, logger: IServiceTaskEnvironment["logger"]): Promise<ISignatureConfig> {
+  const config = await readServiceConfig(configPath, logger, signatureConfigSchema);
+  if (!config) throw new BpmnError(ErrorCode.ConfigInvalid, "Service configuration file not found.");
+  return config;
 }

@@ -9,8 +9,8 @@ import { serviceLogic } from "../triggerwebhook-service.js";
 describe("services", () => {
   describe("triggerwebhook", () => {
     // Create a mock service environment
-    function createEnvironment(bpmnPath: string, fieldTestdataValue: string, fieldContentTypeValue: string): IServiceTaskEnvironment {
-      const env = createEmptyTestServiceEnvironment(fs.readFileSync(bpmnPath, "utf8"));
+    function createEnvironment(bpmnXml: string, fieldTestdataValue: string, fieldContentTypeValue: string): IServiceTaskEnvironment {
+      const env = createEmptyTestServiceEnvironment(bpmnXml);
       env.bpmnTaskId = "ServiceTask_11EE4126D6C2F418";
       env.instanceDetails.extras.roleOwners = {};
       env.instanceDetails.extras.fieldContents = {
@@ -21,8 +21,8 @@ describe("services", () => {
       return env;
     }
 
-    async function performtriggerwebhookPostTest(bpmnPath: string, fieldTestdataValue: string, fieldContentTypeValue: string, configPath?: string): Promise<boolean> {
-      const env = createEnvironment(bpmnPath, fieldTestdataValue, fieldContentTypeValue);
+    async function performtriggerwebhookPostTest(bpmnXml: string, fieldTestdataValue: string, fieldContentTypeValue: string, configPath?: string): Promise<boolean> {
+      const env = createEnvironment(bpmnXml, fieldTestdataValue, fieldContentTypeValue);
       return serviceLogic(env, configPath ?? "./config.json");
     }
 
@@ -47,7 +47,7 @@ describe("services", () => {
         )
         .reply(200);
 
-      const result = await performtriggerwebhookPostTest("./Test/Testfiles/trigger-webhook.bpmn", "9.9.9", "application/json");
+      const result = await performtriggerwebhookPostTest(fs.readFileSync("./Test/Testfiles/trigger-webhook.bpmn", "utf8"), "9.9.9", "application/json");
       expect(result).to.equal(true);
 
       // Ensure a webhook request was made with the correct data
@@ -71,7 +71,7 @@ describe("services", () => {
         .reply(200);
 
       const result = await performtriggerwebhookPostTest(
-        "./Test/Testfiles/trigger-webhook-fieldurl.bpmn",
+        fs.readFileSync("./Test/Testfiles/trigger-webhook-fieldurl.bpmn", "utf8"),
         "9.9.9",
         "application/json",
         "./Test/Testfiles/trigger-webhook-fieldurl-config.json",

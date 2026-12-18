@@ -36,7 +36,7 @@ export async function serviceLogic(environment: IServiceTaskEnvironment): Promis
     value: MathServiceMethods.getNumberFromField(environment, numberField1) - MathServiceMethods.getNumberFromField(environment, numberField2),
     type: "ProcessHubNumber",
   };
-  environment.instanceDetails.extras.fieldContents[targetField] = newValue;
+  MathServiceMethods.setResult(environment, targetField, newValue);
 }
 
 export async function subtraktion(environment: IServiceTaskEnvironment): Promise<boolean> {

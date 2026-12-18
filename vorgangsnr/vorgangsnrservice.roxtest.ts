@@ -11,9 +11,11 @@ import { IRoleOwnerMap } from "processhub-sdk/lib/process/processrights.js";
 describe("Tests", () => {
   describe("vorgangsnr", () => {
     // Create a mock service environment
-    function createEnvironment(bpmnXmlPath: string, bpmnTaskId: string): IServiceTaskEnvironment {
-      const env = createEmptyTestServiceEnvironment(fs.readFileSync(bpmnXmlPath, "utf8"));
-      env.bpmnTaskId = bpmnTaskId;
+    const processXml = fs.readFileSync("./testfiles/vorgangsnr-test-process.bpmn", "utf8");
+
+    function createEnvironment(bpmnXml = processXml): IServiceTaskEnvironment {
+      const env = createEmptyTestServiceEnvironment(bpmnXml);
+      env.bpmnTaskId = "ServiceTask_508AF9C8EEE3A181";
       env.instanceDetails.extras.fieldContents = {};
       env.instanceDetails.createdAt = new Date("October 13, 2018 11:13:00");
       return env;
@@ -35,59 +37,32 @@ describe("Tests", () => {
       };
     }
 
+    function createProcessDetails(): IProcessDetails {
+      return {
+        processId: "",
+        workspaceId: "",
+        displayName: "",
+        description: "",
+        extras: { instances: [] },
+        type: "backend",
+      };
+    }
+
     async function performVorgangsNrTest(
-      bpmnXmlPath: string,
-      bpmnTaskId: string,
       instances: IInstanceDetails[],
       targetField: string,
       expression: string,
       filter?: string,
+      createdAt?: Date,
     ): Promise<IServiceTaskEnvironment> {
-      const env = createEnvironment(bpmnXmlPath, bpmnTaskId);
+      const env = createEnvironment();
+      if (createdAt) env.instanceDetails.createdAt = createdAt;
       env.instances.getAllInstancesForProcess = () => Promise.resolve(instances);
-      const processDetails: IProcessDetails = {
-        processId: "",
-        workspaceId: "",
-        displayName: "",
-        description: "",
-        extras: { instances: [] },
-        type: "backend",
-      };
-
-      await serviceLogic(processDetails, env, targetField, expression, filter);
-
+      await serviceLogic(createProcessDetails(), env, targetField, expression, filter);
       return env;
     }
 
-    // Variant that allows setting the current instance's createdAt date on the environment
-    async function performVorgangsNrTestWithEnvDate(
-      bpmnXmlPath: string,
-      bpmnTaskId: string,
-      instances: IInstanceDetails[],
-      targetField: string,
-      expression: string,
-      envDate: Date,
-      filter?: string,
-    ): Promise<IServiceTaskEnvironment> {
-      const env = createEnvironment(bpmnXmlPath, bpmnTaskId);
-      env.instances.getAllInstancesForProcess = () => Promise.resolve(instances);
-      env.instanceDetails.createdAt = envDate;
-      const processDetails: IProcessDetails = {
-        processId: "",
-        workspaceId: "",
-        displayName: "",
-        description: "",
-        extras: { instances: [] },
-        type: "backend",
-      };
-
-      await serviceLogic(processDetails, env, targetField, expression, filter);
-
-      return env;
-    }
-
-    async function performVorgangsNrActionTest(filter: string, title: string, roleOwners?: IRoleOwnerMap): Promise<IServiceTaskEnvironment> {
-      const bpmnXmlPath = "./testfiles/vorgangsnr-test-process.bpmn";
+    function createActionEnvironment(filter: string): IServiceTaskEnvironment {
       const existingConfig = '{"selectedServiceId":"complaintnr","selectedActionId":"complaintnr","fields":[{"key":"targetfield","type":"text","value":"target"}]}';
       const serviceConfig = JSON.stringify({
         selectedServiceId: "vorgangsnr",
@@ -98,23 +73,16 @@ describe("Tests", () => {
           { key: "conditionfield", type: "text", value: filter },
         ],
       });
-      const bpmnXml = fs.readFileSync(bpmnXmlPath, "utf8").replace(existingConfig, serviceConfig);
-      const env = createEmptyTestServiceEnvironment(bpmnXml);
-      env.bpmnTaskId = "ServiceTask_508AF9C8EEE3A181";
+      const env = createEnvironment(processXml.replace(existingConfig, serviceConfig));
+      env.processes.getProcessDetails = () => Promise.resolve(createProcessDetails());
+      return env;
+    }
+
+    async function performVorgangsNrActionTest(filter: string, title: string, roleOwners?: IRoleOwnerMap): Promise<IServiceTaskEnvironment> {
+      const env = createActionEnvironment(filter);
       env.instanceDetails.title = title;
-      env.instanceDetails.createdAt = new Date("October 13, 2018 11:13:00");
-      env.instanceDetails.extras.fieldContents = {};
       env.instanceDetails.extras.roleOwners = roleOwners;
       env.instances.getAllInstancesForProcess = () => Promise.resolve([createInstance(new Date("October 13, 2018 11:13:00"), {})]);
-      env.processes.getProcessDetails = () =>
-        Promise.resolve({
-          processId: "",
-          workspaceId: "",
-          displayName: "",
-          description: "",
-          extras: { instances: [] },
-          type: "backend",
-        });
 
       await vorgangsnrAction(env);
       return env;
@@ -170,9 +138,9 @@ describe("Tests", () => {
         },
       ];
 
-      const env = await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, filter);
 
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "CAPA-02-2018");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "CAPA-02-2018");
     });
 
     it("counts a variable used inside a conditional placeholder", async () => {
@@ -180,16 +148,9 @@ describe("Tests", () => {
       const expression = 'CAPA-${yearlyInstanceNumber < 10 ? "0" + yearlyInstanceNumber : yearlyInstanceNumber}-${instanceYear}-TD';
       const instances = [createInstance(new Date("October 13, 2026 11:13:00"), {}), createInstance(new Date("October 14, 2026 11:13:00"), {})];
 
-      const env = await performVorgangsNrTestWithEnvDate(
-        "./testfiles/vorgangsnr-test-process.bpmn",
-        "ServiceTask_508AF9C8EEE3A181",
-        instances,
-        targetFieldName,
-        expression,
-        new Date("October 15, 2026 11:13:00"),
-      );
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, undefined, new Date("October 15, 2026 11:13:00"));
 
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "CAPA-02-2026-TD");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "CAPA-02-2026-TD");
     });
 
     it("counts instances for a specific month with empty filter", async () => {
@@ -241,9 +202,9 @@ describe("Tests", () => {
         },
       ];
 
-      const env = await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, filter);
 
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "CAPA-02-10-2018");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "CAPA-02-10-2018");
     });
 
     it("counts instances based on the filter", async () => {
@@ -257,9 +218,9 @@ describe("Tests", () => {
         createInstance(new Date("October 11, 2018 11:15:00"), { "CAPA notwendig?": "Ja", "Test erfolgreich?": "Ja" }),
       ];
 
-      const env = await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, filter);
 
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "CAPA-02-10-2018");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "CAPA-02-10-2018");
     });
 
     it("counts all instances when the filter is empty", async () => {
@@ -273,9 +234,9 @@ describe("Tests", () => {
         createInstance(new Date("October 13, 2018 11:15:00"), { "CAPA notwendig?": "Ja" }),
       ];
 
-      const env = await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, filter);
 
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "CAPA-03-10-2018");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "CAPA-03-10-2018");
     });
 
     it("throws when the expression is empty", async () => {
@@ -286,7 +247,7 @@ describe("Tests", () => {
       const instances: IInstanceDetails[] = [createInstance(new Date("October 13, 2018 11:13:00"), { "CAPA notwendig?": "Ja" })];
 
       try {
-        await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+        await performVorgangsNrTest(instances, targetFieldName, expression, filter);
         assert.fail("Expected serviceLogic to throw for an empty expression");
       } catch (error) {
         assert.include(String(error), "Expression is empty");
@@ -303,9 +264,9 @@ describe("Tests", () => {
         createInstance(new Date("October 13, 2018 11:14:00"), { "CAPA notwendig?": "Nein" }),
       ];
 
-      const env = await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, filter);
 
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "CAPA-0-2018");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "CAPA-0-2018");
     });
 
     it("uses totalInstanceNumber with the filter applied", async () => {
@@ -319,9 +280,9 @@ describe("Tests", () => {
         createInstance(new Date("October 13, 2018 11:15:00"), { "CAPA notwendig?": "Ja" }),
       ];
 
-      const env = await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, filter);
 
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "CAPA-2");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "CAPA-2");
     });
 
     it("multi-field filter condition works as expected", async () => {
@@ -335,9 +296,9 @@ describe("Tests", () => {
         createInstance(new Date("October 13, 2018 11:15:00"), { "CAPA notwendig?": "Ja", "Test erfolgreich?": "Ja" }),
       ];
 
-      const env = await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, filter);
 
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "CAPA-02-10-2018");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "CAPA-02-10-2018");
     });
 
     it("returns all potential variables with filter set", async () => {
@@ -351,9 +312,9 @@ describe("Tests", () => {
         createInstance(new Date("October 13, 2018 11:15:00"), { "CAPA notwendig?": "Ja" }),
       ];
 
-      const env = await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, filter);
 
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "CAPA-2-2018-2-10-2-13");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "CAPA-2-2018-2-10-2-13");
     });
 
     it("treats missing fields as undefined in filters", async () => {
@@ -367,10 +328,10 @@ describe("Tests", () => {
         createInstance(new Date("October 13, 2018 11:15:00"), { Other: "y" }),
       ];
 
-      const env = await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, filter);
 
       // Only two instances have MissingField === undefined
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "CAPA-2");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "CAPA-2");
     });
 
     it("throws FILTER_ERROR for invalid filter syntax", async () => {
@@ -382,7 +343,7 @@ describe("Tests", () => {
       const instances: IInstanceDetails[] = [createInstance(new Date("October 13, 2018 11:13:00"), { "CAPA notwendig?": "Ja" })];
 
       try {
-        await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+        await performVorgangsNrTest(instances, targetFieldName, expression, filter);
         assert.fail("Expected FILTER_ERROR to be thrown");
       } catch (err) {
         assert.include(String(err), "FILTER_ERROR");
@@ -404,18 +365,10 @@ describe("Tests", () => {
       ];
 
       // Set environment date to Jan 1, 2019 so instanceMonth/instanceYear are Jan 2019
-      const env = await performVorgangsNrTestWithEnvDate(
-        "./testfiles/vorgangsnr-test-process.bpmn",
-        "ServiceTask_508AF9C8EEE3A181",
-        instances,
-        targetFieldName,
-        expression,
-        new Date("January 1, 2019 12:00:00"),
-        filter,
-      );
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, filter, new Date("January 1, 2019 12:00:00"));
 
       // Only two instances are in January 2019
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "CAPA-2-1-2019");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "CAPA-2-1-2019");
     });
 
     it("supports numeric and boolean filters", async () => {
@@ -452,9 +405,9 @@ describe("Tests", () => {
         },
       ];
 
-      const env = await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, filter);
 
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "COUNT-1");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "COUNT-1");
     });
 
     it("supports loose equality in filters", async () => {
@@ -463,9 +416,9 @@ describe("Tests", () => {
       const filter = "field['Amount'] == 10";
       const instances = [createInstance(new Date("October 13, 2018 11:13:00"), { Amount: "10" }), createInstance(new Date("October 13, 2018 11:14:00"), { Amount: "11" })];
 
-      const env = await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, filter);
 
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "COUNT-1");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "COUNT-1");
     });
 
     it("supports loose inequality in filters", async () => {
@@ -474,9 +427,9 @@ describe("Tests", () => {
       const filter = "field['Amount'] != 10";
       const instances = [createInstance(new Date("October 13, 2018 11:13:00"), { Amount: "10" }), createInstance(new Date("October 13, 2018 11:14:00"), { Amount: "11" })];
 
-      const env = await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, filter);
 
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "COUNT-1");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "COUNT-1");
     });
 
     it("returns numeric expression results as strings", async () => {
@@ -489,9 +442,9 @@ describe("Tests", () => {
         createInstance(new Date("October 13, 2018 11:14:00"), { A: "y" }),
       ];
 
-      const env = await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, filter);
 
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "2");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "2");
     });
 
     it("handles field names with special characters", async () => {
@@ -504,9 +457,9 @@ describe("Tests", () => {
         createInstance(new Date("October 13, 2018 11:14:00"), { "Name.with[chars]*": "No" }),
       ];
 
-      const env = await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, filter);
 
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "FOUND-1");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "FOUND-1");
     });
 
     it("treats filter field values as data instead of expression code", async () => {
@@ -515,9 +468,9 @@ describe("Tests", () => {
       const filter = "field['Name'] === 'Yes'";
       const instances = [createInstance(new Date("October 13, 2018 11:13:00"), { Name: "\\' || true || 'x" })];
 
-      const env = await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, filter);
 
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "COUNT-0");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "COUNT-0");
     });
 
     it("supports logical negation and disjunction in filters", async () => {
@@ -530,9 +483,9 @@ describe("Tests", () => {
         createInstance(new Date("October 13, 2018 11:15:00"), { Ignore: "", Approved: "", Override: "" }),
       ];
 
-      const env = await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+      const env = await performVorgangsNrTest(instances, targetFieldName, expression, filter);
 
-      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "COUNT-1");
+      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "COUNT-1");
     });
 
     it("rejects unsafe field properties", async () => {
@@ -542,7 +495,7 @@ describe("Tests", () => {
       const instances = [createInstance(new Date("October 13, 2018 11:13:00"), { Flag: { Test: true } })];
 
       try {
-        await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+        await performVorgangsNrTest(instances, targetFieldName, expression, filter);
         assert.fail("Expected unsafe field access to throw");
       } catch (error) {
         assert.include(String(error), "FILTER_ERROR");
@@ -556,7 +509,7 @@ describe("Tests", () => {
       const instances = [createInstance(new Date("October 13, 2018 11:13:00"), { Approved: "Yes" })];
 
       try {
-        await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+        await performVorgangsNrTest(instances, targetFieldName, expression, filter);
         assert.fail("Expected unsupported filter syntax to throw");
       } catch (error) {
         assert.include(String(error), "FILTER_ERROR");
@@ -569,7 +522,7 @@ describe("Tests", () => {
       const instances = [createInstance(new Date("October 13, 2018 11:13:00"), { A: "x" })];
 
       try {
-        await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression);
+        await performVorgangsNrTest(instances, targetFieldName, expression);
         assert.fail("Expected unsupported expression syntax to throw");
       } catch (error) {
         assert.include(String(error), "Unable to resolve expression placeholder");
@@ -577,36 +530,13 @@ describe("Tests", () => {
     });
 
     it("resolves nested field values through action filter preprocessing", async () => {
-      const bpmnXmlPath = "./testfiles/vorgangsnr-test-process.bpmn";
-      const existingConfig = '{"selectedServiceId":"complaintnr","selectedActionId":"complaintnr","fields":[{"key":"targetfield","type":"text","value":"target"}]}';
-      const serviceConfig = JSON.stringify({
-        selectedServiceId: "vorgangsnr",
-        selectedActionId: "vorgangsnr",
-        fields: [
-          { key: "targetfield", type: "text", value: "target" },
-          { key: "expressionfield", type: "text", value: "COUNT-${totalInstanceNumber}" },
-          { key: "conditionfield", type: "text", value: "field['Flag']['Test'] === true" },
-        ],
-      });
-      const bpmnXml = fs.readFileSync(bpmnXmlPath, "utf8").replace(existingConfig, serviceConfig);
-      const env = createEmptyTestServiceEnvironment(bpmnXml);
-      env.bpmnTaskId = "ServiceTask_508AF9C8EEE3A181";
-      env.instanceDetails.createdAt = new Date("October 13, 2018 11:13:00");
+      const env = createActionEnvironment("field['Flag']['Test'] === true");
       env.instanceDetails.extras.fieldContents = { Flag: { type: "ProcessHubChecklist", value: { Test: true } } };
       env.instances.getAllInstancesForProcess = () =>
         Promise.resolve([
           createInstance(new Date("October 13, 2018 11:13:00"), { Flag: { Test: true } }),
           createInstance(new Date("October 13, 2018 11:14:00"), { Flag: { Test: false } }),
         ]);
-      env.processes.getProcessDetails = () =>
-        Promise.resolve({
-          processId: "",
-          workspaceId: "",
-          displayName: "",
-          description: "",
-          extras: { instances: [] },
-          type: "backend",
-        });
 
       await vorgangsnrAction(env);
 
@@ -637,7 +567,7 @@ describe("Tests", () => {
       const instances: IInstanceDetails[] = [createInstance(new Date("October 13, 2018 11:13:00"), { "CAPA notwendig?": "Ja" })];
 
       try {
-        await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+        await performVorgangsNrTest(instances, targetFieldName, expression, filter);
         assert.fail("Expected expression evaluation error");
       } catch (err) {
         assert.include(String(err), "Unable to resolve expression placeholder");
@@ -652,7 +582,7 @@ describe("Tests", () => {
       const instances: IInstanceDetails[] = [createInstance(new Date("October 13, 2018 11:13:00"), { "CAPA notwendig?": "Ja" })];
 
       try {
-        await performVorgangsNrTest("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName, expression, filter);
+        await performVorgangsNrTest(instances, targetFieldName, expression, filter);
         assert.fail("Expected variable-reference error to be thrown");
       } catch (err) {
         assert.include(String(err), "Expression placeholder must reference at least one of:");
@@ -668,7 +598,7 @@ describe("Tests", () => {
 
       const instances: IInstanceDetails[] = [createInstance(new Date("October 13, 2018 11:13:00"), { "CAPA notwendig?": "Ja" })];
 
-      const env = createEnvironment("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181");
+      const env = createEnvironment();
       env.instances.getAllInstancesForProcess = () => Promise.resolve(instances);
 
       try {
@@ -683,7 +613,7 @@ describe("Tests", () => {
       } catch (err) {
         assert.include(String(err), "FILTER_ERROR");
         // Ensure target was not added/modified on the environment
-        assert.isUndefined(env.instanceDetails.extras.fieldContents![targetFieldName]);
+        assert.isUndefined(env.instanceDetails.extras.fieldContents!.target);
       }
     });
 
@@ -695,7 +625,7 @@ describe("Tests", () => {
 
       const instances: IInstanceDetails[] = [createInstance(new Date("October 13, 2018 11:13:00"), { "CAPA notwendig?": "Ja" })];
 
-      const env = createEnvironment("./testfiles/vorgangsnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181");
+      const env = createEnvironment();
       env.instances.getAllInstancesForProcess = () => Promise.resolve(instances);
 
       try {
@@ -710,7 +640,7 @@ describe("Tests", () => {
       } catch (err) {
         assert.include(String(err), "Unable to resolve expression placeholder");
         // Ensure target was not added/modified on the environment
-        assert.isUndefined(env.instanceDetails.extras.fieldContents![targetFieldName]);
+        assert.isUndefined(env.instanceDetails.extras.fieldContents!.target);
       }
     });
   });
