@@ -18,7 +18,7 @@ export async function getConnectionPool(fields: IServiceActionConfigField[], log
   if (user === undefined) {
     throw new Error("user is undefined, cannot proceed with service!");
   }
-  if (typeof password === "undefined") {
+  if (password === undefined) {
     throw new Error("password is undefined, cannot proceed with service!");
   }
   if (database === undefined) {

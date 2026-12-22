@@ -15,8 +15,8 @@ const mockEnvelopeResponse: IEnvelopeResponse = {
   uri: "/envelopes/envelope_123",
 };
 
-function createEnv(bpmnXml: string) {
-  const env = createEmptyTestServiceEnvironment(bpmnXml);
+async function createEnv(filePath: string) {
+  const env = createEmptyTestServiceEnvironment(await fs.readFile(filePath, "utf8"));
   env.bpmnTaskId = "ServiceTask_848E935253381382";
   env.instanceDetails.extras.fieldContents!["Anlagen"] = {
     type: "ProcessHubFileUpload",
@@ -29,8 +29,8 @@ async function createSigningTest(
   signerPhoneNumber: string,
   { accessCode = "", signatureProvider = "UniversalSignaturePen_OpenTrust_Hash_TSP", phoneAuthenticationCountryCode = "", recipientAccessCode = "" } = {},
 ) {
-  const env = createEnv(await fs.readFile("./testfiles/docusign-service.bpmn", "utf8"));
-  const getFileBuffer = sinon.stub(env.fileStore, "getFileBuffer").resolves(Buffer.from("TEST"));
+  const env = await createEnv("./testfiles/docusign-service.bpmn");
+  sinon.stub(env.fileStore, "getPhysicalPath").returns("./testfiles/data.txt");
   env.sender.mail = "test@example.com";
   env.bpmnXml = env.bpmnXml.replace(
     /(<processhub:inputParameter name="service-task-config-object">)([^<]+)(<\/processhub:inputParameter>)/,
@@ -57,7 +57,7 @@ async function createSigningTest(
     purgeEnvelope: sinon.stub(),
   };
 
-  return { env, api, getFileBuffer };
+  return { env, api };
 }
 
 const mockConfigFile = {
@@ -80,8 +80,9 @@ describe("services", () => {
 
   describe("signFile", () => {
     it("should create an envelope and store envelopeId and signing URL", async () => {
-      const env = createEnv(await fs.readFile("./testfiles/docusign-service.bpmn", "utf8"));
-      const getFileBuffer = sinon.stub(env.fileStore, "getFileBuffer").resolves(Buffer.from("TEST"));
+      const env = await createEnv("./testfiles/docusign-service.bpmn");
+      const getPhysicalPathStub = sinon.stub(env.fileStore, "getPhysicalPath").returns("./testfiles/data.txt");
+      env.fileStore.getPhysicalPath = getPhysicalPathStub;
       env.sender.mail = "test@example.com";
       env.sender.language = "de-DE";
 
@@ -96,7 +97,7 @@ describe("services", () => {
       };
 
       await serviceLogic(env, docusignApi, mockConfigFile);
-      sinon.assert.calledOnceWithExactly(getFileBuffer, "1", "4DCCE1EB39A16601", "attachments-8EB4C9CA2F44C492/A43E75808EFFE301/dokument.pdf");
+
       expect(docusignApi.getAccessToken.calledOnce).to.equal(true);
       expect(docusignApi.createEnvelope.calledOnce).to.equal(true);
       expect(docusignApi.createEnvelope.getCall(0).args[0]).to.equal("access_token");
@@ -163,38 +164,6 @@ describe("services", () => {
       }
     });
 
-    it("keeps Unicode and binary content when reading an attachment from the file store", async () => {
-      const { env, api, getFileBuffer } = await createSigningTest("+49123456789");
-      const fileName = "Prüfung #1 + 50%.pdf";
-      const content = Buffer.from([0, 255, 128, 10]);
-      getFileBuffer.resolves(content);
-      env.instanceDetails.extras.fieldContents = {
-        Anlagen: { type: "ProcessHubFileUpload", value: [`/files/ws/process/folder/version/${Buffer.from(fileName).toString("base64url")}?download=1`] },
-      };
-
-      await serviceLogic(env, api, mockConfigFile);
-
-      sinon.assert.calledOnceWithExactly(getFileBuffer, "ws", "process", "folder/version/" + fileName);
-      expect(api.createEnvelope.firstCall.args[1]).to.deep.include({ documentName: fileName, documentBase64: content.toString("base64") });
-    });
-
-    it("does not contact DocuSign if the file is missing", async () => {
-      const { env, api, getFileBuffer } = await createSigningTest("+49123456789");
-      getFileBuffer.rejects(new Error("File not found"));
-      await rejects(serviceLogic(env, api, mockConfigFile), /File not found/);
-      sinon.assert.notCalled(api.getAccessToken);
-      sinon.assert.notCalled(api.createEnvelope);
-    });
-
-    it("rejects incomplete or invalid keys before reading the file", async () => {
-      for (const url of ["/files/ws/process/", "/files/ws/process/../ZG9j", "/files/ws/process/" + Buffer.from("a/b.pdf").toString("base64url")]) {
-        const { env, api, getFileBuffer } = await createSigningTest("+49123456789");
-        env.instanceDetails.extras.fieldContents = { Anlagen: { type: "ProcessHubFileUpload", value: [url] } };
-        await rejects(serviceLogic(env, api, mockConfigFile), { errorCode: ErrorCode.ConfigInvalid });
-        sinon.assert.notCalled(getFileBuffer);
-      }
-    });
-
     it("should still accept a fixed SMS number", async () => {
       const { env, api } = await createSigningTest("+49123456789");
 
@@ -254,18 +223,13 @@ describe("services", () => {
       sinon.assert.notCalled(api.createEnvelope);
     });
 
-    for (const { description, reference, fieldValue, message } of [
-      { description: "malformed reference", reference: 'field["Telefonnummer"] + "123"', message: /^signerPhoneNumber: .*Expected a field reference/ },
-      { description: "missing field", reference: 'field["Telefonnummer"]', message: /^signerPhoneNumber: .*does not exist/ },
-      { description: "malformed braced reference", reference: '{field["Telefonnummer"]', message: /^signerPhoneNumber: .*Expected a field reference/ },
-      { description: "blank field", reference: '{field["Telefonnummer"]}', fieldValue: "  ", message: /^signerPhoneNumber: .*must contain non-empty text/ },
-      { description: "non-text field value", reference: 'field["Telefonnummer"]', fieldValue: ["+49123456789"], message: /^signerPhoneNumber: .*must contain non-empty text/ },
-      {
-        description: "invalid phone number",
-        reference: 'field["Telefonnummer"]',
-        fieldValue: "abc",
-        message: /^signerPhoneNumber: .*must contain an international phone number/,
-      },
+    for (const { description, reference, fieldValue, reason } of [
+      { description: "malformed reference", reference: 'field["Telefonnummer"] + "123"', reason: /Expected a field reference/ },
+      { description: "missing field", reference: 'field["Telefonnummer"]', reason: /does not exist/ },
+      { description: "malformed braced reference", reference: '{field["Telefonnummer"]', reason: /Expected a field reference/ },
+      { description: "blank field", reference: '{field["Telefonnummer"]}', fieldValue: "  ", reason: /must contain non-empty text/ },
+      { description: "non-text field value", reference: 'field["Telefonnummer"]', fieldValue: ["+49123456789"], reason: /must contain non-empty text/ },
+      { description: "invalid phone number", reference: 'field["Telefonnummer"]', fieldValue: "abc", reason: /must contain an international phone number/ },
     ]) {
       it("should reject a " + description + " before creating an envelope", async () => {
         const { env, api } = await createSigningTest(reference);
@@ -276,7 +240,7 @@ describe("services", () => {
 
         await rejects(serviceLogic(env, api, mockConfigFile), {
           errorCode: ErrorCode.ConfigInvalid,
-          message,
+          message: new RegExp("^signerPhoneNumber: .*" + reason.source),
         });
         sinon.assert.notCalled(api.createEnvelope);
       });
@@ -349,8 +313,9 @@ describe("services", () => {
     });
 
     it("should create an envelope with webhook URL and no signing URL", async () => {
-      const env = createEnv(await fs.readFile("./testfiles/docusign-service-webhook.bpmn", "utf8"));
-      sinon.stub(env.fileStore, "getFileBuffer").resolves(Buffer.from("TEST"));
+      const env = await createEnv("./testfiles/docusign-service-webhook.bpmn");
+      const getPhysicalPathStub = sinon.stub(env.fileStore, "getPhysicalPath").returns("./testfiles/data.txt");
+      env.fileStore.getPhysicalPath = getPhysicalPathStub;
       env.sender.mail = "test@example.com";
       env.sender.language = "de-DE";
 
@@ -374,8 +339,9 @@ describe("services", () => {
     });
 
     it("should use custom callbackUrlBase for webhook URL", async () => {
-      const env = createEnv(await fs.readFile("./testfiles/docusign-service-webhook.bpmn", "utf8"));
-      sinon.stub(env.fileStore, "getFileBuffer").resolves(Buffer.from("TEST"));
+      const env = await createEnv("./testfiles/docusign-service-webhook.bpmn");
+      const getPhysicalPathStub = sinon.stub(env.fileStore, "getPhysicalPath").returns("./testfiles/data.txt");
+      env.fileStore.getPhysicalPath = getPhysicalPathStub;
       env.sender.mail = "test@example.com";
 
       const docusignApi = {

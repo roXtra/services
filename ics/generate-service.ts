@@ -1,3 +1,4 @@
+import { IFieldValue } from "@roxtra/processhub-sdk/lib/data/ifieldvalue.js";
 import { BpmnError } from "@roxtra/processhub-sdk/lib/instance/bpmnerror.js";
 import { BpmnProcess } from "@roxtra/processhub-sdk/lib/process/bpmn/bpmnprocess.js";
 import { ProcessExtras } from "@roxtra/processhub-sdk/lib/process/processinterfaces.js";
@@ -91,19 +92,18 @@ export async function generate(environment: IServiceTaskEnvironment): Promise<bo
   // Add the event
   icsString += "BEGIN:VEVENT\n";
 
-  const contents = instance.extras.fieldContents;
-  const getRequiredValue = (name: string, message: string) => {
-    const value = Object.hasOwn(contents, name) ? Reflect.get(contents, name)?.value : undefined;
-    if (value == null) throw new BpmnError(ErrorCodes.INPUT_ERROR, message);
-    return value;
-  };
-  const getText = (name: string, message: string): string => {
-    const value = getRequiredValue(name, message);
-    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean" || value instanceof Date) return String(value);
-    throw new BpmnError(ErrorCodes.INPUT_ERROR, `Das Feld "${name}" enthält keinen einfachen Wert.`);
-  };
-  const fromDate = new Date(getRequiredValue(fromField, "Das Von Datum wurde nicht definiert!") as string);
-  const tillDate = new Date(getRequiredValue(tillField, "Das Bis Datum wurde nicht definiert!") as string);
+  // With time zone specified
+  const fromValue = (instance.extras.fieldContents[fromField] as IFieldValue).value;
+  if (fromValue == null) {
+    throw new BpmnError(ErrorCodes.INPUT_ERROR, "Das Von Datum wurde nicht definiert!");
+  }
+  const fromDate = new Date(fromValue as string);
+
+  const tillValue = (instance.extras.fieldContents[tillField] as IFieldValue).value;
+  if (tillValue == null) {
+    throw new BpmnError(ErrorCodes.INPUT_ERROR, "Das Bis Datum wurde nicht definiert!");
+  }
+  const tillDate = new Date(tillValue as string);
 
   // Timezone
   // icsString += "DTSTART;TZID=Europe/Amsterdam:" + getDateFormatted(fromDate, true) + "\n";
@@ -122,10 +122,13 @@ export async function generate(environment: IServiceTaskEnvironment): Promise<bo
   }
 
   // Title
-  const titleValue = getText(titleField, "Der Titel wurde nicht definiert!");
+  const titleValue = (instance.extras.fieldContents[titleField] as IFieldValue).value;
+  if (titleValue == null) {
+    throw new BpmnError(ErrorCodes.INPUT_ERROR, "Der Titel wurde nicht definiert!");
+  }
 
   const parsedSummary = parseAndInsertStringWithFieldContent(
-    titleValue,
+    String(titleValue),
     instance.extras.fieldContents,
     process.extras.processRoles,
     instance.extras.roleOwners,
@@ -139,11 +142,17 @@ export async function generate(environment: IServiceTaskEnvironment): Promise<bo
 
   icsString += "SUMMARY:" + parsedSummary + "\n";
   // Location
-  const locationValue = getText(locationField, "Der Ort wurde nicht definiert!");
-  icsString += "LOCATION:" + locationValue + "\n";
+  const locationValue = (instance.extras.fieldContents[locationField] as IFieldValue).value;
+  if (locationValue == null) {
+    throw new BpmnError(ErrorCodes.INPUT_ERROR, "Der Ort wurde nicht definiert!");
+  }
+  icsString += "LOCATION:" + String(locationValue) + "\n";
   // Description
-  const descriptionValue = getText(descriptionField, "Die Beschreibung wurde nicht definiert!");
-  icsString += "DESCRIPTION:" + removeHtmlTags(descriptionValue) + "\n";
+  const descriptionValue = (instance.extras.fieldContents[descriptionField] as IFieldValue).value;
+  if (descriptionValue == null) {
+    throw new BpmnError(ErrorCodes.INPUT_ERROR, "Die Beschreibung wurde nicht definiert!");
+  }
+  icsString += "DESCRIPTION:" + removeHtmlTags(String(descriptionValue)) + "\n";
   // Priority
   // icsString += "PRIORITY:3\n";
   icsString += "END:VEVENT\n";
@@ -152,17 +161,22 @@ export async function generate(environment: IServiceTaskEnvironment): Promise<bo
   icsString += "END:VCALENDAR\n";
 
   // Filename
-  const fileNameValue = getText(fileNameField, "Der Dateiname wurde nicht definiert!");
+  const fileNameValue = (instance.extras.fieldContents[fileNameField] as IFieldValue).value;
+  if (fileNameValue == null) {
+    throw new BpmnError(ErrorCodes.INPUT_ERROR, "Der Dateiname wurde nicht definiert!");
+  }
 
-  const url: string = await environment.instances.uploadAttachment(instance.instanceId, `${fileNameValue}.ics`, Buffer.from(icsString));
+  const url: string = await environment.instances.uploadAttachment(instance.instanceId, `${String(fileNameValue)}.ics`, Buffer.from(icsString));
 
   if (url) {
-    const target = Object.hasOwn(contents, targetField) ? Reflect.get(contents, targetField) : undefined;
-    if (target && target.type !== "ProcessHubFileUpload") {
+    if (instance.extras.fieldContents[targetField] == null) {
+      instance.extras.fieldContents[targetField] = { type: "ProcessHubFileUpload", value: undefined };
+    }
+    if (instance.extras.fieldContents[targetField]?.type !== "ProcessHubFileUpload") {
       throw new BpmnError(ErrorCodes.ATTACHMENT_ERROR, "Es ist kein FileUpload Feld hinterlegt!.");
     }
-    if (target) target.value = [url];
-    else Object.defineProperty(contents, targetField, { value: { type: "ProcessHubFileUpload", value: [url] }, enumerable: true, writable: true, configurable: true });
+    // The property instance.extras.fieldContents[targetField] is definitely defined as it was checked or initialized some lines above
+    instance.extras.fieldContents[targetField].value = [url];
     await environment.instances.updateInstance(instance);
 
     return true;

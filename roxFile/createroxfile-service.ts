@@ -1,9 +1,10 @@
 import { ICreateFileRequestBody } from "./roxtrafileapitypes.js";
-import { missingRequiredField, initRequiredFields, RoXtraFileApi } from "./roxtrafileapi.js";
+import { missingRequiredField, initRequiredFields, RoXtraFileApi, readFileBase64Async } from "./roxtrafileapi.js";
 import { IRoXtraFileApi } from "./iroxtrafileapi.js";
 import { BpmnError, ErrorCode } from "@roxtra/processhub-sdk/lib/instance/bpmnerror.js";
-import { requireField } from "./fields.js";
+import { IFieldValue } from "@roxtra/processhub-sdk/lib/data/ifieldvalue.js";
 import { IServiceTaskEnvironment, getFields } from "@roxtra/processhub-sdk/lib/servicetask/servicetaskenvironment.js";
+import { getLastArrayEntry } from "@roxtra/processhub-sdk/lib/tools/array.js";
 import { decodeURLSafeBase64 } from "@roxtra/processhub-sdk/lib/tools/stringtools.js";
 import { IInstanceDetails } from "@roxtra/processhub-sdk/lib/instance/instanceinterfaces.js";
 
@@ -16,35 +17,11 @@ function createFileIDField(fileIDFieldName: string, response: { Fields: { Value:
       throw new Error("instance.extras.fieldContents are undefined, cannot proceed with service!");
     }
 
-    Object.defineProperty(instance.extras.fieldContents, fileIDFieldName, {
-      value: {
-        value: response.Fields[0].Value,
-        type: "ProcessHubTextArea",
-      },
-      enumerable: true,
-      writable: true,
-      configurable: true,
-    });
+    instance.extras.fieldContents[fileIDFieldName] = {
+      value: response.Fields[0].Value,
+      type: "ProcessHubTextArea",
+    };
   }
-}
-
-async function readUpload(environment: IServiceTaskEnvironment, url: string) {
-  const relativePath = url.split(/[?#]/, 1)[0].split("/files/").at(1);
-  const [workspaceId, processId, ...folders] = relativePath?.split("/").map((part) => decodeURIComponent(part)) ?? [];
-  const encodedName = folders.pop();
-  if (!workspaceId || !processId || !encodedName) {
-    throw new BpmnError(ErrorCode.ConfigInvalid, "Incomplete attachment URL.");
-  }
-
-  // Older uploads can contain a URI-encoded name inside the Base64 segment.
-  const name = decodeURLSafeBase64(encodedName);
-  const fileName = /%[0-9a-f]{2}/i.test(name) ? decodeURIComponent(name) : name;
-  if ([workspaceId, processId, ...folders, fileName].some((part) => !part || part === "." || part === ".." || /[\\/:]/.test(part) || part.includes("\0"))) {
-    throw new BpmnError(ErrorCode.ConfigInvalid, "Invalid attachment path.");
-  }
-
-  const buffer = await environment.fileStore.getFileBuffer(workspaceId, processId, [...folders, fileName].join("/"));
-  return { fileName, fileData: buffer.toString("base64") };
 }
 
 function generateTitleWithDataType(title: string, fileName: string): string {
@@ -103,15 +80,22 @@ export async function serviceLogic(environment: IServiceTaskEnvironment, roxtraF
   }
 
   // Get the value of a selected field
-  const upload = requireField(environment.instanceDetails.extras.fieldContents, roxFileField).value;
-  if (!Array.isArray(upload) || typeof upload[0] !== "string" || !upload[0]) {
-    throw new BpmnError(ErrorCode.ConfigInvalid, `Missing file in field "${roxFileField}".`);
-  }
-  const title = requireField(environment.instanceDetails.extras.fieldContents, titleField).value as string;
-  const description = requireField(environment.instanceDetails.extras.fieldContents, descriptionField).value as string;
+  const roxFile = (environment.instanceDetails.extras.fieldContents?.[roxFileField] as IFieldValue).value as string;
+  const title = (environment.instanceDetails.extras.fieldContents?.[titleField] as IFieldValue).value as string;
+  const description = (environment.instanceDetails.extras.fieldContents?.[descriptionField] as IFieldValue).value as string;
 
-  const { fileName, fileData } = await readUpload(environment, upload[0]);
-  const titleWithEnding = generateTitleWithDataType(title, fileName);
+  let relativePath = roxFile[0].split("modules/files/")[1];
+  const pathParts = relativePath.split("/");
+  // oxlint-disable-next-line typescript/no-non-null-assertion
+  pathParts[pathParts.length - 1] = decodeURLSafeBase64(getLastArrayEntry(pathParts)!);
+  relativePath = pathParts.join("/");
+
+  // oxlint-disable-next-line typescript/no-non-null-assertion
+  const titleWithEnding = generateTitleWithDataType(title, getLastArrayEntry(pathParts)!);
+
+  const filePath = decodeURIComponent(environment.fileStore.getPhysicalPath(relativePath));
+
+  const fileData = await readFileBase64Async(filePath);
 
   const body: ICreateFileRequestBody = {
     DestinationID: destinationID,

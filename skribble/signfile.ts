@@ -1,5 +1,6 @@
 import { IServiceTaskEnvironment } from "@roxtra/processhub-sdk/lib/servicetask/servicetaskenvironment.js";
 import { loadConfig, readConfigFile } from "./common.js";
+import fs from "fs/promises";
 import { BpmnError, ErrorCode } from "@roxtra/processhub-sdk/lib/instance/bpmnerror.js";
 import SkribbleApi, { ISignatureRequest, ISkribbleApi } from "./skribbleApi.js";
 import { decodeURLSafeBase64 } from "@roxtra/processhub-sdk/lib/tools/stringtools.js";
@@ -9,21 +10,13 @@ import { Bpmn } from "modeler/bpmn/bpmn";
 import { getWebhookTriggerRoute } from "@roxtra/processhub-sdk/lib/webhhooks/webhhooks.js";
 import omit from "lodash/omit.js";
 
-async function readUpload(environment: IServiceTaskEnvironment, url: string) {
-  const relativePath = url.split(/[?#]/, 1)[0].split("/files/").at(1);
-  const [workspaceId, processId, ...folders] = relativePath?.split("/") ?? [];
-  const encodedName = folders.pop();
-  if (!workspaceId || !processId || !encodedName) {
-    throw new BpmnError(ErrorCode.ConfigInvalid, "Incomplete attachment URL.");
-  }
+function getPhysicalPath(attachmentUrl: string, environment: IServiceTaskEnvironment) {
+  let relativePath = attachmentUrl.split("modules/files/")[1];
+  const pathParts = relativePath.split("/");
+  pathParts[pathParts.length - 1] = decodeURLSafeBase64(pathParts[pathParts.length - 1]);
+  relativePath = pathParts.join("/");
 
-  const fileName = decodeURLSafeBase64(encodedName);
-  if ([workspaceId, processId, ...folders, fileName].some((part) => !part || part === "." || part === ".." || /[\\/:]/.test(part) || part.includes("\0"))) {
-    throw new BpmnError(ErrorCode.ConfigInvalid, "Invalid attachment path.");
-  }
-
-  const buffer = await environment.fileStore.getFileBuffer(workspaceId, processId, [...folders, fileName].join("/"));
-  return { fileName, fileData: buffer.toString("base64") };
+  return { physicalPath: environment.fileStore.getPhysicalPath(relativePath), fileName: pathParts[pathParts.length - 1] };
 }
 
 function findNearestWebHookCatchEvent(bpmnProcess: BpmnProcess, environment: IServiceTaskEnvironment) {
@@ -62,7 +55,7 @@ function findNearestWebHookCatchEvent(bpmnProcess: BpmnProcess, environment: ISe
   return undefined;
 }
 
-function getCallbackUrlBase(configFile: { callbackUrlBase?: string }, environment: IServiceTaskEnvironment) {
+function getCallbackUrlBase(configFile: { callbackUrlBase: string }, environment: IServiceTaskEnvironment) {
   if (configFile.callbackUrlBase) {
     let trimmed = configFile.callbackUrlBase.trim();
     if (trimmed.endsWith("/")) {
@@ -118,16 +111,16 @@ async function buildSignatureRequest(
   if (!sourceFieldName) {
     throw new BpmnError(ErrorCode.ConfigInvalid, "Source attachment field is not configured.");
   }
-  const contents = environment.instanceDetails.extras.fieldContents;
-  const sourceField = contents && Object.hasOwn(contents, sourceFieldName) ? Reflect.get(contents, sourceFieldName) : undefined;
+  const sourceField = environment.instanceDetails.extras.fieldContents?.[sourceFieldName];
   if (!sourceField || sourceField.type !== "ProcessHubFileUpload") {
     throw new BpmnError(ErrorCode.ConfigInvalid, `Source field "${sourceFieldName}" is not a valid file attachment field.`);
   }
-  const urls = sourceField.value;
-  if (!Array.isArray(urls) || typeof urls[0] !== "string" || !urls[0]) {
+  const sourceFieldValue = sourceField.value as string[] | undefined;
+  if (!sourceFieldValue || sourceFieldValue.length === 0) {
     throw new BpmnError(ErrorCode.ConfigInvalid, `Source field "${sourceFieldName}" is empty.`);
   }
-  const { fileName, fileData } = await readUpload(environment, urls[0]);
+  const { physicalPath, fileName } = getPhysicalPath(sourceFieldValue[0], environment);
+  const fileData = await fs.readFile(physicalPath, { encoding: "base64" });
 
   /* Read the quality field */
   const signatureQuality = config.fields.find((f) => f.key === "signatureQuality")?.value || "AES";
@@ -186,7 +179,7 @@ async function buildSignatureRequest(
 }
 
 export async function signFile(environment: IServiceTaskEnvironment, configPath: string): Promise<boolean> {
-  const configFile = await readConfigFile(configPath, environment.logger);
+  const configFile = await readConfigFile(configPath);
   environment.logger.info(`Using Skribble base URL: ${configFile.baseUrl}, user: ${configFile.userName}`);
   const skribbleApi = new SkribbleApi(configFile.baseUrl, configFile.userName, configFile.apiKey);
 

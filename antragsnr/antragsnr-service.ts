@@ -7,9 +7,10 @@ import { tl } from "@roxtra/processhub-sdk/lib/tl.js";
 import { BpmnError, ErrorCode } from "@roxtra/processhub-sdk/lib/instance/bpmnerror.js";
 
 function getNumberOfInstancesOfSpecificYear(instances: IInstanceDetails[], year: number): number {
-  let count = 0;
+  const instancesOfTheYear: IInstanceDetails[] = [];
 
-  for (const currentInstance of instances) {
+  for (let i = 0; i < instances.length; i++) {
+    const currentInstance = instances[i];
     const { createdAt } = currentInstance;
     if (createdAt === undefined) {
       throw new Error(`createdAt is undefined for instance ${currentInstance.instanceId}, cannot proceed with service!`);
@@ -18,10 +19,10 @@ function getNumberOfInstancesOfSpecificYear(instances: IInstanceDetails[], year:
     const instanceYear = new Date(createdAt).getFullYear();
 
     if (year === instanceYear) {
-      count++;
+      instancesOfTheYear.push(instances[i]);
     }
   }
-  return count;
+  return instancesOfTheYear.length;
 }
 
 export async function serviceLogic(processDetails: IProcessDetails, environment: IServiceTaskEnvironment, targetField: string): Promise<void> {
@@ -46,8 +47,7 @@ export async function serviceLogic(processDetails: IProcessDetails, environment:
     type: "ProcessHubTextInput",
   };
 
-  if (!targetField.trim()) throw new Error("Missing target field name");
-  Object.defineProperty(environment.instanceDetails.extras.fieldContents, targetField, { value: newValue, enumerable: true, writable: true, configurable: true });
+  environment.instanceDetails.extras.fieldContents[targetField] = newValue;
 }
 
 export async function antragsnrAction(environment: IServiceTaskEnvironment): Promise<boolean> {

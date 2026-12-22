@@ -46,13 +46,11 @@ export async function serviceLogic(environment: IServiceTaskEnvironment): Promis
   }
 
   // Check if the selectedFieldUser role is assigned
-  const owners = instance.extras.roleOwners;
-  const employee = owners && Object.hasOwn(owners, roleId) ? Reflect.get(owners, roleId)?.at(0) : undefined;
-  if (!owners || !employee) {
+  if (!(instance.extras.roleOwners && instance.extras.roleOwners[roleId] && instance.extras.roleOwners[roleId].length > 0)) {
     throw new BpmnError(ErrorCodes.API_ERROR, `Es ist kein Benutzer der Rolle "${selectedFieldUser}" zugewiesen werden!`);
   }
 
-  const userId = employee.memberId;
+  const userId = instance.extras.roleOwners[roleId][0].memberId;
   const supervisorObject = await environment.roxApi.getSupervisor(userId);
 
   switch (supervisorObject.type) {
@@ -89,7 +87,7 @@ export async function serviceLogic(environment: IServiceTaskEnvironment): Promis
 
   // Add supervisor and selected role to roleOwners
   const supervisorId = supervisorObject.value.toString();
-  Object.defineProperty(owners, roleIdSupervisor, { value: [{ memberId: supervisorId }], configurable: true, enumerable: true, writable: true });
+  instance.extras.roleOwners[roleIdSupervisor] = [{ memberId: supervisorId }];
 
   return instance;
 }

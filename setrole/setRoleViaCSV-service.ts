@@ -23,14 +23,8 @@ export async function serviceLogic({ bpmnTaskId, bpmnXml, instanceDetails, users
   const filePath = throwErrorIfNotSet(fields.find(({ key }) => key === "filePath")?.value, "File path is undefined, cannot proceed with service!");
 
   const areaFieldName = throwErrorIfNotSet(fields.find(({ key }) => key === "areaField")?.value, "Area field name is undefined, cannot proceed with service!");
-  const areaFieldValue = throwErrorIfNotSet(
-    Object.hasOwn(fieldContents, areaFieldName) ? Reflect.get(fieldContents, areaFieldName)?.value : undefined,
-    "Area field value is undefined, cannot proceed with service!",
-  );
+  const areaFieldValue = throwErrorIfNotSet(fieldContents[areaFieldName]?.value, "Area field value is undefined, cannot proceed with service!");
 
-  if (typeof areaFieldValue !== "string" && typeof areaFieldValue !== "number" && typeof areaFieldValue !== "boolean") {
-    throw new Error("Area must be a scalar field value.");
-  }
   const wb = readFile(filePath);
 
   const sheetJSON: { Bereich: string; "E-Mailadresse": string }[] = utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);

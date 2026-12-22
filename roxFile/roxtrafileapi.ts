@@ -1,4 +1,5 @@
 import { ErrorCodes, ICreateFileRequestBody, IMissingField, IRequestHeader, ISelection, ISetFileFieldsObject } from "./roxtrafileapitypes.js";
+import * as fs from "fs";
 import { IRoXtraFileApi, IRoXtraFileDetails } from "./iroxtrafileapi.js";
 import { BpmnError } from "@roxtra/processhub-sdk/lib/instance/bpmnerror.js";
 import { IServiceActionConfigField } from "@roxtra/processhub-sdk/lib/data/datainterfaces.js";
@@ -72,6 +73,18 @@ export class RoXtraFileApi implements IRoXtraFileApi {
 
     throw new BpmnError(ErrorCodes.API_ERROR, `Schnittstellenfehler: ${response.status}: ${response.statusText}`);
   }
+}
+
+export async function readFileBase64Async(path: string): Promise<string> {
+  return await new Promise<string>((resolve, reject): void => {
+    fs.readFile(path, "base64", (err, buf) => {
+      if (err) {
+        reject(err);
+      } else {
+        resolve(buf.toString());
+      }
+    });
+  });
 }
 
 export function initRequiredFields(keys: string[], fields: IServiceActionConfigField[]): Map<string, IServiceActionConfigField> {

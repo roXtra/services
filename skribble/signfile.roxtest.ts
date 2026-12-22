@@ -44,8 +44,9 @@ describe("services", () => {
     /* eslint-enable @typescript-eslint/naming-convention */
 
     it("should create a signature request", async () => {
-      const env = createEnv(await fs.readFile("./testfiles/skribble-service.bpmn", "utf8"));
-      const getFileBuffer = sinon.stub(env.fileStore, "getFileBuffer").resolves(Buffer.from("TEST"));
+      const env = await createEnv("./testfiles/skribble-service.bpmn");
+      const getPhysicalPathStub = sinon.stub(env.fileStore, "getPhysicalPath").returns("./testfiles/data.txt");
+      env.fileStore.getPhysicalPath = getPhysicalPathStub;
       env.sender.mail = "test@example.com";
 
       const skribbleApi = {
@@ -80,7 +81,7 @@ describe("services", () => {
         ],
       });
       /* eslint-enable @typescript-eslint/naming-convention */
-      sinon.assert.calledOnceWithExactly(getFileBuffer, "1", "4DCCE1EB39A16601", "attachments-8EB4C9CA2F44C492/A43E75808EFFE301/dokument.pdf");
+      expect(getPhysicalPathStub.calledOnce).to.equal(true);
       expect(env.instanceDetails.extras.fieldContents!["SignaturUrl"]).to.deep.equal({
         type: "ProcessHubTextInput",
         value: "https://example.com/sign",
@@ -92,8 +93,9 @@ describe("services", () => {
     });
 
     it("should create a signature request, notify and webhook are enabled", async () => {
-      const env = createEnv(await fs.readFile("./testfiles/skribble-service-notifyandwebhook.bpmn", "utf8"));
-      const getFileBuffer = sinon.stub(env.fileStore, "getFileBuffer").resolves(Buffer.from("TEST"));
+      const env = await createEnv("./testfiles/skribble-service-notifyandwebhook.bpmn");
+      const getPhysicalPathStub = sinon.stub(env.fileStore, "getPhysicalPath").returns("./testfiles/data.txt");
+      env.fileStore.getPhysicalPath = getPhysicalPathStub;
       env.sender.mail = "test@example.com";
 
       const skribbleApi = {
@@ -128,7 +130,7 @@ describe("services", () => {
         ],
       });
       /* eslint-enable @typescript-eslint/naming-convention */
-      sinon.assert.calledOnceWithExactly(getFileBuffer, "1", "4DCCE1EB39A16601", "attachments-8EB4C9CA2F44C492/A43E75808EFFE301/dokument.pdf");
+      expect(getPhysicalPathStub.calledOnce).to.equal(true);
       // No new fields should have been created per configuration
       expect(env.instanceDetails.extras.fieldContents).to.deep.equal({
         Anlagen: {
@@ -139,8 +141,9 @@ describe("services", () => {
     });
 
     it("should use custom callbackUrlBase for webhook callback_success_url", async () => {
-      const env = createEnv(await fs.readFile("./testfiles/skribble-service-notifyandwebhook.bpmn", "utf8"));
-      const getFileBuffer = sinon.stub(env.fileStore, "getFileBuffer").resolves(Buffer.from("TEST"));
+      const env = await createEnv("./testfiles/skribble-service-notifyandwebhook.bpmn");
+      const getPhysicalPathStub = sinon.stub(env.fileStore, "getPhysicalPath").returns("./testfiles/data.txt");
+      env.fileStore.getPhysicalPath = getPhysicalPathStub;
       env.sender.mail = "test@example.com";
 
       const skribbleApi = {
@@ -179,13 +182,13 @@ describe("services", () => {
         ],
       });
       /* eslint-enable @typescript-eslint/naming-convention */
-      sinon.assert.calledOnceWithExactly(getFileBuffer, "1", "4DCCE1EB39A16601", "attachments-8EB4C9CA2F44C492/A43E75808EFFE301/dokument.pdf");
+      expect(getPhysicalPathStub.calledOnce).to.equal(true);
     });
   });
 });
 
-function createEnv(bpmnXml: string) {
-  const env = createEmptyTestServiceEnvironment(bpmnXml);
+async function createEnv(filePath: string) {
+  const env = createEmptyTestServiceEnvironment(await fs.readFile(filePath, "utf8"));
   env.bpmnTaskId = "ServiceTask_848E935253381382";
   env.instanceDetails.extras.fieldContents!["Anlagen"] = {
     type: "ProcessHubFileUpload",

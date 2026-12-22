@@ -1,7 +1,7 @@
 import { IServiceTaskEnvironment } from "@roxtra/processhub-sdk/lib/servicetask/servicetaskenvironment.js";
 import { BpmnError, ErrorCode } from "@roxtra/processhub-sdk/lib/instance/bpmnerror.js";
 import { tl } from "@roxtra/processhub-sdk/lib/tl.js";
-import { checkResultField, loadConfig, readFileData, setTableResult } from "./common.js";
+import { checkResultField, loadConfig, readFileData } from "./common.js";
 import { checkSharePointServiceConfig } from "../sharepoint/readfile.js";
 import { sharePoint } from "../sharepoint/sharepoint.js";
 
@@ -46,7 +46,11 @@ export async function readXlsxFromSharepoint(environment: IServiceTaskEnvironmen
 
   const fieldValue = readFileData(environment, language, rowFilter, fieldConfig, sheetName, fileContents);
 
-  setTableResult(environment, dataTableField, fieldValue);
+  const fieldContents = environment.instanceDetails.extras.fieldContents || {};
+  fieldContents[dataTableField] = {
+    type: "ProcessHubDataTable",
+    value: fieldValue,
+  };
   await environment.instances.updateInstance(environment.instanceDetails);
 
   return true;

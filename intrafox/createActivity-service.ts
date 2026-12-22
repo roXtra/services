@@ -1,4 +1,4 @@
-import { requireField } from "./fields.js";
+import { IFieldValue } from "@roxtra/processhub-sdk/lib/data/ifieldvalue.js";
 import { IInstanceDetails } from "@roxtra/processhub-sdk/lib/instance/instanceinterfaces.js";
 import { BpmnProcess } from "@roxtra/processhub-sdk/lib/process/bpmn/bpmnprocess.js";
 import { IServiceTaskEnvironment } from "@roxtra/processhub-sdk/lib/servicetask/servicetaskenvironment.js";
@@ -26,7 +26,7 @@ export async function serviceLogic(url: string, environment: IServiceTaskEnviron
   const activityExpirationdateField = fields.find((f) => f.key === "activityExpirationdate")?.value;
   const usernameField = fields.find((f) => f.key === "username")?.value;
 
-  if (typeof token === "undefined") {
+  if (token === undefined) {
     throw new Error("token is undefined, cannot proceed!");
   }
   if (activityAbbrevationField === undefined) {
@@ -45,10 +45,10 @@ export async function serviceLogic(url: string, environment: IServiceTaskEnviron
     throw new Error("fieldContents are undefined, cannot proceed!");
   }
 
-  const activityAbbrevation = (requireField(instance.extras.fieldContents, activityAbbrevationField).value as string).trim();
-  const activityDescription = (requireField(instance.extras.fieldContents, activityDescriptionField).value as string).trim();
-  const activityExpirationdate = requireField(instance.extras.fieldContents, activityExpirationdateField).value as Date;
-  const username = (requireField(instance.extras.fieldContents, usernameField).value as string).trim();
+  const activityAbbrevation = ((instance.extras.fieldContents[activityAbbrevationField] as IFieldValue).value as string).trim();
+  const activityDescription = ((instance.extras.fieldContents[activityDescriptionField] as IFieldValue).value as string).trim();
+  const activityExpirationdate = (instance.extras.fieldContents[activityExpirationdateField] as IFieldValue).value as Date;
+  const username = ((instance.extras.fieldContents[usernameField] as IFieldValue).value as string).trim();
 
   const response = await IntrafoxAPI.createGlobalActivity(url, username, activityAbbrevation, activityDescription, activityExpirationdate, token);
   const responseOK = response as string;

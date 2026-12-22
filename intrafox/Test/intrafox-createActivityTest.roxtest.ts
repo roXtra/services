@@ -15,8 +15,15 @@ describe("services", () => {
     });
 
     // Create a mock service environment
-    function createEnvironment(bpmnTaskId: string, username: string, abbreation: string, describtion: string, expirationDate: Date): IServiceTaskEnvironment {
-      const env = createEmptyTestServiceEnvironment(fs.readFileSync("./Test/testfiles/create-activity.bpmn", "utf8"));
+    function createEnvironment(
+      bpmnXmlPath: string,
+      bpmnTaskId: string,
+      username: string,
+      abbreation: string,
+      describtion: string,
+      expirationDate: Date,
+    ): IServiceTaskEnvironment {
+      const env = createEmptyTestServiceEnvironment(fs.readFileSync(bpmnXmlPath, "utf8"));
       env.bpmnTaskId = bpmnTaskId;
       env.instanceDetails.extras.fieldContents = {
         Username: { type: "ProcessHubNumber", value: username },
@@ -30,13 +37,14 @@ describe("services", () => {
 
     async function performCreateActivityTest(
       testGuid: string,
+      bpmnXmlPath: string,
       bpmnTaskId: string,
       username: string,
       abbreation: string,
       describtion: string,
       expirationDate: Date,
     ): Promise<IServiceTaskEnvironment> {
-      const env = createEnvironment(bpmnTaskId, username, abbreation, describtion, expirationDate);
+      const env = createEnvironment(bpmnXmlPath, bpmnTaskId, username, abbreation, describtion, expirationDate);
 
       await createActivityServiceLogic("http://localhost:1080/" + testGuid, env);
       return env;
@@ -52,7 +60,15 @@ describe("services", () => {
 
       nockServer.createResponse(testGuid, JSON.stringify("ok"));
 
-      const env = await performCreateActivityTest(testGuid, "ServiceTask_16C58B2F292DE836", username, abbreation, describtion, expirationDate);
+      const env = await performCreateActivityTest(
+        testGuid,
+        "./Test/testfiles/create-activity.bpmn",
+        "ServiceTask_16C58B2F292DE836",
+        username,
+        abbreation,
+        describtion,
+        expirationDate,
+      );
       assert.equal((env.instanceDetails.extras.fieldContents?.["Info"] as IFieldValue).value as string, "Maßnahme wurde erstellt");
       assert.equal((env.instanceDetails.extras.fieldContents?.["Abb"] as IFieldValue).value as string, abbreation);
       assert.equal((env.instanceDetails.extras.fieldContents?.["Desc"] as IFieldValue).value as string, describtion);
@@ -77,9 +93,15 @@ describe("services", () => {
         }),
       );
 
-      const rejectionError = await performCreateActivityTest(testGuid, "ServiceTask_16C58B2F292DE836", username, abbreation, describtion, expirationDate).catch(
-        (err: BpmnError) => err,
-      );
+      const rejectionError = await performCreateActivityTest(
+        testGuid,
+        "./Test/testfiles/create-activity.bpmn",
+        "ServiceTask_16C58B2F292DE836",
+        username,
+        abbreation,
+        describtion,
+        expirationDate,
+      ).catch((err: BpmnError) => err);
 
       expect(isBpmnError(rejectionError)).to.equal(true);
       const actualError = rejectionError as BpmnError;
@@ -106,9 +128,15 @@ describe("services", () => {
         }),
       );
 
-      const rejectionError = await performCreateActivityTest(testGuid, "ServiceTask_16C58B2F292DE836", username, abbreation, describtion, expirationDate).catch(
-        (err: BpmnError) => err,
-      );
+      const rejectionError = await performCreateActivityTest(
+        testGuid,
+        "./Test/testfiles/create-activity.bpmn",
+        "ServiceTask_16C58B2F292DE836",
+        username,
+        abbreation,
+        describtion,
+        expirationDate,
+      ).catch((err: BpmnError) => err);
 
       expect(isBpmnError(rejectionError)).to.equal(true);
       const actualError = rejectionError as BpmnError;

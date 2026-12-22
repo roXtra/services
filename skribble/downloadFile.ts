@@ -24,9 +24,7 @@ export async function serviceLogic(environment: IServiceTaskEnvironment, skribbl
   if (!signatureIdFieldName) {
     throw new BpmnError(ErrorCode.ConfigInvalid, "Signature ID field is not configured.");
   }
-  const signatureIdField = Object.hasOwn(environment.instanceDetails.extras.fieldContents, signatureIdFieldName)
-    ? Reflect.get(environment.instanceDetails.extras.fieldContents, signatureIdFieldName)
-    : undefined;
+  const signatureIdField = environment.instanceDetails.extras.fieldContents?.[signatureIdFieldName];
   if (!signatureIdField || signatureIdField.type !== "ProcessHubTextInput") {
     throw new BpmnError(ErrorCode.ConfigInvalid, `Field "${signatureIdFieldName}" is not a valid text input field.`);
   }
@@ -48,12 +46,10 @@ export async function serviceLogic(environment: IServiceTaskEnvironment, skribbl
   const buffer = Buffer.from(arrayBuffer);
   const url = await environment.instances.uploadAttachment(environment.instanceDetails.instanceId, signature.title, buffer);
 
-  Object.defineProperty(environment.instanceDetails.extras.fieldContents, targetFieldName, {
-    value: { type: "ProcessHubFileUpload", value: [url] },
-    enumerable: true,
-    writable: true,
-    configurable: true,
-  });
+  environment.instanceDetails.extras.fieldContents[targetFieldName] = {
+    type: "ProcessHubFileUpload",
+    value: [url],
+  };
 
   const deleteDocumentFromSkribble = config.fields.find((f) => f.key === "deleteDocumentFromSkribble")?.value === "true";
   if (deleteDocumentFromSkribble) {
@@ -66,7 +62,7 @@ export async function serviceLogic(environment: IServiceTaskEnvironment, skribbl
 }
 
 export async function downloadFile(environment: IServiceTaskEnvironment, configPath: string): Promise<boolean> {
-  const configFile = await readConfigFile(configPath, environment.logger);
+  const configFile = await readConfigFile(configPath);
   environment.logger.info(`Using Skribble base URL: ${configFile.baseUrl}, user: ${configFile.userName}`);
   const skribbleApi = new SkribbleApi(configFile.baseUrl, configFile.userName, configFile.apiKey);
 
