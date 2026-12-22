@@ -46,7 +46,11 @@ export async function getActivityByNumber(
   const result = await post<{ ACTIVITIES: IntrafoxTypes.IGetGlobalActivityListResponse[] }>(url, body, token);
   const activities: IntrafoxTypes.IGetGlobalActivityListResponse[] = result.ACTIVITIES;
 
-  return activities.find((activity) => activity.ACTIVITY_ACTIVITYNUMBER === activityNumber);
+  for (let i = 0; i < activities.length; i++) {
+    if (activities[i].ACTIVITY_ACTIVITYNUMBER === activityNumber) {
+      return activities[i];
+    }
+  }
 }
 
 /**

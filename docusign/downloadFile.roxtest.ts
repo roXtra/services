@@ -12,8 +12,8 @@ const mockEnvelopeResponse: IEnvelopeResponse = {
   uri: "/envelopes/envelope_123",
 };
 
-async function createTestEnv() {
-  const env = createEmptyTestServiceEnvironment(await fs.readFile("./testfiles/docusign-service.bpmn", "utf8"));
+async function createTestEnv(fileName: string) {
+  const env = createEmptyTestServiceEnvironment(await fs.readFile(fileName, "utf8"));
   env.bpmnTaskId = "ServiceTask_FC67E858BA85192A";
   env.instanceDetails.extras.fieldContents!["SignaturId"] = { type: "ProcessHubTextInput", value: mockEnvelopeResponse.envelopeId };
   const uploadInstanceAttachmentStub = sinon.stub(env.instances, "uploadAttachment");
@@ -43,7 +43,7 @@ describe("services", () => {
         purgeEnvelope: sinon.stub(),
       };
 
-      const { env, uploadInstanceAttachmentStub } = await createTestEnv();
+      const { env, uploadInstanceAttachmentStub } = await createTestEnv("./testfiles/docusign-service.bpmn");
 
       await serviceLogic(env, docusignApi);
 
@@ -75,7 +75,7 @@ describe("services", () => {
         purgeEnvelope: sinon.stub(),
       };
 
-      const { env } = await createTestEnv();
+      const { env } = await createTestEnv("./testfiles/docusign-service.bpmn");
 
       let errorThrown = false;
       try {

@@ -119,16 +119,20 @@ export async function serviceLogic(environment: IServiceTaskEnvironment, configP
       // A target field for a response is configured
 
       // Ensure target field exists in the process
-      const contents = environment.instanceDetails.extras.fieldContents;
-      const target = Object.hasOwn(contents, responseTargetFieldName) ? Reflect.get(contents, responseTargetFieldName) : undefined;
-      const resultValue = requestResult.data as string;
-      if (target) {
-        target.value = resultValue;
-      } else {
-        const definition = processObject.getFieldDefinitions().find((field) => field.name === responseTargetFieldName);
-        const type: FieldType = definition?.type ?? "ProcessHubTextInput";
-        Object.defineProperty(contents, responseTargetFieldName, { value: { type, value: resultValue }, enumerable: true, writable: true, configurable: true });
+      if (!environment.instanceDetails.extras.fieldContents?.[responseTargetFieldName]) {
+        const fields = processObject.getFieldDefinitions();
+        const field = fields.find((f) => f.name === responseTargetFieldName);
+        const targetFieldType: FieldType = field ? field.type : "ProcessHubTextInput";
+
+        environment.instanceDetails.extras.fieldContents[responseTargetFieldName] = {
+          value: undefined,
+          type: targetFieldType,
+        };
       }
+
+      // Get string response - this is a string as responseType is set to "text"
+      const responseAsString = requestResult.data as string;
+      environment.instanceDetails.extras.fieldContents[responseTargetFieldName].value = responseAsString;
       // Update the instance
       await environment.instances.updateInstance(environment.instanceDetails);
     }

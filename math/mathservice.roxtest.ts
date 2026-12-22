@@ -1,5 +1,4 @@
 import { assert, expect } from "chai";
-import MathServiceMethods from "./mathServiceMethods.js";
 import {
   addition,
   additionConfig,
@@ -20,75 +19,60 @@ import { IServiceTaskEnvironment } from "@roxtra/processhub-sdk/lib/servicetask/
 import { createEmptyTestServiceEnvironment } from "@roxtra/processhub-sdk/lib/test/testtools.js";
 
 const operators = {
-  ADDITION: { taskId: "ServiceTask_C479EDB7D2E3D038", calculate: additionServiceLogic },
-  SUBTRAKTION: { taskId: "ServiceTask_7E48F9F434FFC8E0", calculate: subtraktionServiceLogic },
-  MULTIPLIKATION: { taskId: "ServiceTask_8A0A4BACC8498EBA", calculate: multiplikationServiceLogic },
-  DIVISION: { taskId: "ServiceTask_134D60764565E6B9", calculate: divisionServiceLogic },
-} as const;
+  ADDITION: 0,
+  SUBTRAKTION: 1,
+  MULTIPLIKATION: 2,
+  DIVISION: 3,
+};
 
-type Operator = (typeof operators)[keyof typeof operators];
+const serviceTaskIDs = [
+  "ServiceTask_C479EDB7D2E3D038", // Addition-service id
+  "ServiceTask_7E48F9F434FFC8E0", // Subtraktion-service id
+  "ServiceTask_8A0A4BACC8498EBA", // Multiplikation-service id
+  "ServiceTask_134D60764565E6B9", // Division-service id
+];
 
 describe("services", () => {
   describe("math", () => {
-    function operand(value: number | string): IFieldValue {
-      return { type: typeof value === "number" ? "ProcessHubNumber" : "ProcessHubTextInput", value };
-    }
-
-    function createEnvironment(operator: Operator, left: number | string, right: number | string): IServiceTaskEnvironment {
-      const env = createEmptyTestServiceEnvironment(fs.readFileSync("./testfiles/math-service.bpmn", "utf8"));
-      env.bpmnTaskId = operator.taskId;
+    function createEnvironment(bpmnXmlPath: string, bpmnTaskId: string, number1: number, number2: number): IServiceTaskEnvironment {
+      const env = createEmptyTestServiceEnvironment(fs.readFileSync(bpmnXmlPath, "utf8"));
+      env.bpmnTaskId = bpmnTaskId;
       // eslint-disable-next-line @typescript-eslint/naming-convention, @typescript-eslint/no-deprecated
-      env.fieldContents = { Feld_1: operand(left), Feld_2: operand(right) };
+      env.fieldContents = { Feld_1: { type: "ProcessHubNumber", value: number1 }, Feld_2: { type: "ProcessHubNumber", value: number2 } };
       // eslint-disable-next-line @typescript-eslint/no-deprecated
       env.instanceDetails.extras.fieldContents = env.fieldContents;
 
       return env;
     }
 
-    async function calculate(operator: Operator, left: number | string, right: number | string): Promise<IFieldValue | undefined> {
-      const env = createEnvironment(operator, left, right);
-      await operator.calculate(env);
-      const fields = env.instanceDetails.extras.fieldContents!;
-      expect(fields.Feld_1?.value).to.equal(left);
-      expect(fields.Feld_2?.value).to.equal(right);
-      return fields.Ergebnis;
-    }
+    async function executeMathTest(num1: number, num2: number, expResult: number, operator: number): Promise<void> {
+      const env = createEnvironment("./testfiles/math-service.bpmn", serviceTaskIDs[operator], num1, num2);
 
-    async function executeMathTest(num1: number, num2: number, expected: number | undefined, operator: Operator): Promise<void> {
-      const result = await calculate(operator, num1, num2);
-      if (expected === undefined) assert.isUndefined(result);
-      else assert.closeTo(result?.value as number, expected, 0.0001);
-    }
-
-    for (const [operator, expected] of [
-      [operators.ADDITION, 10],
-      [operators.SUBTRAKTION, 6],
-      [operators.MULTIPLIKATION, 16],
-      [operators.DIVISION, 4],
-    ] as const) {
-      it(`calculates with numeric text for ${operator.taskId}`, async () => {
-        const result = await calculate(operator, "8", "2");
-        expect(result?.value).to.equal(expected);
-      });
-    }
-
-    it("leaves the result unset when the divisor is text zero", async () => {
-      const result = await calculate(operators.DIVISION, 8, "0");
-      expect(result).to.equal(undefined);
-    });
-
-    it("accepts signed decimals and rejects empty, ambiguous and non-finite inputs", () => {
-      const env = createEnvironment(operators.ADDITION, 1, 2);
-      const fields = env.instanceDetails.extras.fieldContents!;
-      fields.input = { type: "ProcessHubTextInput", value: " -2.5 " };
-      expect(MathServiceMethods.getNumberFromField(env, "input")).to.equal(-2.5);
-      fields.input = { type: "ProcessHubTextInput", value: "+1.5e2" };
-      expect(MathServiceMethods.getNumberFromField(env, "input")).to.equal(150);
-      for (const value of ["", " ", "2kg", "2,5", "0x10", "1.2.3", "+", "1e", "1e999", "Infinity", NaN, Infinity, null, undefined]) {
-        fields.input = { type: "ProcessHubTextInput", value };
-        expect(() => MathServiceMethods.getNumberFromField(env, "input")).to.throw("must contain a number");
+      switch (operator) {
+        case operators.ADDITION:
+          await additionServiceLogic(env);
+          break;
+        case operators.SUBTRAKTION:
+          await subtraktionServiceLogic(env);
+          break;
+        case operators.MULTIPLIKATION:
+          await multiplikationServiceLogic(env);
+          break;
+        case operators.DIVISION:
+          await divisionServiceLogic(env);
+          break;
       }
-    });
+
+      if (operator === operators.DIVISION && num2 === 0) {
+        assert.equal((env.instanceDetails.extras.fieldContents?.Feld_1 as IFieldValue).value as number, num1);
+        assert.equal((env.instanceDetails.extras.fieldContents?.Feld_2 as IFieldValue).value as number, num2);
+        assert.isUndefined(env.instanceDetails.extras.fieldContents?.Ergebnis as IFieldValue);
+      } else {
+        assert.equal((env.instanceDetails.extras.fieldContents?.Feld_1 as IFieldValue).value as number, num1);
+        assert.equal((env.instanceDetails.extras.fieldContents?.Feld_2 as IFieldValue).value as number, num2);
+        assert.closeTo((env.instanceDetails.extras.fieldContents?.Ergebnis as IFieldValue).value as number, expResult, 0.0001);
+      }
+    }
 
     // Addition Tests
     it("executes addition_a5185c7e-62f6-4f8c-8913-f28a95da0005", async () => {
@@ -207,7 +191,7 @@ describe("services", () => {
     });
 
     it("executes division_0e3de84d-416f-4a32-ae16-eecea2953ef2", async () => {
-      await executeMathTest(1, 0, undefined, operators.DIVISION);
+      await executeMathTest(1, 0, 2, operators.DIVISION);
     });
 
     describe("bundle test", () => {

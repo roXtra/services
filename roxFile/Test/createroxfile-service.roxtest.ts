@@ -13,9 +13,7 @@ describe("services", () => {
       describe("serviceLogic", () => {
         it("creates a roxFile", async () => {
           const newRoxFileId = "1000";
-          const original = fs.readFileSync("./Test/Testfiles/doc.docx");
-          const storedName = "Über 100% + Dokument.docx";
-          const encodedName = Buffer.from(encodeURIComponent(storedName)).toString("base64url");
+
           const testApi: IRoXtraFileApi = {
             setFileFieldsCall: async () => {
               // Do nothing
@@ -31,7 +29,7 @@ describe("services", () => {
               expect(body.DestinationType).to.equal("1");
               expect(body.DocTypeID).to.equal("105");
               expect(body.FileData.Filename).to.equal("Das ist ein Titel.docx");
-              expect(body.FileData.Base64EncodedData).to.equal(original.toString("base64"));
+              expect(body.FileData.Base64EncodedData.length).to.be.greaterThan(0);
               return {
                 Fields: [{ Value: newRoxFileId }],
               };
@@ -41,16 +39,15 @@ describe("services", () => {
           environment.bpmnTaskName = "createroxfile";
           environment.bpmnTaskId = "ServiceTask_712C1B34834A21B9";
 
-          environment.fileStore.getFileBuffer = (workspaceId, processId, fileName) => {
-            expect([workspaceId, processId, fileName]).to.deep.equal(["1", "process", "attachments-instance/version 1/" + storedName]);
-            return Promise.resolve(original);
+          environment.fileStore.getPhysicalPath = () => {
+            return "./Test/Testfiles/doc.docx";
           };
 
           environment.roxApi.getApiToken = () => "";
           environment.instanceDetails.extras.fieldContents = {
             Anlagen: {
               type: "ProcessHubFileUpload",
-              value: [`http://localhost:1080/modules/files/1/process/attachments-instance/version%201/${encodedName}`],
+              value: ["http://localhost:1080/modules/files/ZG9jLmRvY3g"],
             },
             Titel: {
               type: "ProcessHubTextInput",

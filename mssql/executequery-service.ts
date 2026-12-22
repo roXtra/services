@@ -63,16 +63,18 @@ export async function executeQuery(environment: IServiceTaskEnvironment, configP
     const rows = result.recordset;
 
     if (rows.length > 0) {
-      const contents = environment.instanceDetails.extras.fieldContents;
-      const target = Object.hasOwn(contents, targetField) ? Reflect.get(contents, targetField) : undefined;
-      const resultValue = rows[0].result;
-      if (target) {
-        target.value = resultValue;
-      } else {
-        const definition = processObject.getFieldDefinitions().find((field) => field.name === targetField);
-        const type: FieldType = definition?.type ?? "ProcessHubTextInput";
-        Object.defineProperty(contents, targetField, { value: { type, value: resultValue }, enumerable: true, writable: true, configurable: true });
+      if (!environment.instanceDetails.extras.fieldContents?.[targetField]) {
+        const fields = processObject.getFieldDefinitions();
+        const field = fields.find((f) => f.name === targetField);
+        const targetFieldType: FieldType = field ? field.type : "ProcessHubTextInput";
+
+        environment.instanceDetails.extras.fieldContents[targetField] = {
+          value: undefined,
+          type: targetFieldType,
+        };
       }
+      // The property environment.instanceDetails.extras.fieldContents[targetField] is definitely assigned here as it is checked or initialized in the lines above
+      environment.instanceDetails.extras.fieldContents[targetField].value = rows[0].result;
       await environment.instances.updateInstance(environment.instanceDetails);
     }
   } catch (ex) {

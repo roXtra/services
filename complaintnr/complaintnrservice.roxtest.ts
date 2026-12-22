@@ -10,16 +10,16 @@ import { IInstanceDetails } from "@roxtra/processhub-sdk/lib/instance/instancein
 describe("services", () => {
   describe("servicetemplate", () => {
     // Create a mock service environment
-    function createEnvironment(bpmnTaskId: string): IServiceTaskEnvironment {
-      const env = createEmptyTestServiceEnvironment(fs.readFileSync("./testfiles/complaintnr-test-process.bpmn", "utf8"));
+    function createEnvironment(bpmnXmlPath: string, bpmnTaskId: string): IServiceTaskEnvironment {
+      const env = createEmptyTestServiceEnvironment(fs.readFileSync(bpmnXmlPath, "utf8"));
       env.bpmnTaskId = bpmnTaskId;
       env.instanceDetails.extras.fieldContents = {};
       env.instanceDetails.createdAt = new Date("October 13, 2018 11:13:00");
       return env;
     }
 
-    async function performComplaintnrTest(bpmnTaskId: string, instances: IInstanceDetails[], tragetField: string) {
-      const env = createEnvironment(bpmnTaskId);
+    async function performComplaintnrTest(bpmnXmlPath: string, bpmnTaskId: string, instances: IInstanceDetails[], tragetField: string) {
+      const env = createEnvironment(bpmnXmlPath, bpmnTaskId);
       env.instances.getAllInstancesForProcess = () => Promise.resolve(instances);
       const processDetails: IProcessDetails = {
         processId: "",
@@ -80,9 +80,9 @@ describe("services", () => {
         },
       ];
 
-      const env = await performComplaintnrTest("ServiceTask_508AF9C8EEE3A181", instances, targetFieldName);
+      const env = await performComplaintnrTest("./testfiles/complaintnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName);
 
-      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "B2018-10-001");
+      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "B2018-10-001");
     });
 
     it("execute complaintnr service test_8fd1ba08-f8a1-4caa-b685-27b3ee946038", async () => {
@@ -130,9 +130,9 @@ describe("services", () => {
         },
       ];
 
-      const env = await performComplaintnrTest("ServiceTask_508AF9C8EEE3A181", instances, targetFieldName);
+      const env = await performComplaintnrTest("./testfiles/complaintnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName);
 
-      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "B2018-10-002");
+      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "B2018-10-002");
     });
 
     it("execute complaintnr service test_8fd1ba08-f8a1-4caa-b685-27b3ee946038", async () => {
@@ -180,9 +180,9 @@ describe("services", () => {
         },
       ];
 
-      const env = await performComplaintnrTest("ServiceTask_508AF9C8EEE3A181", instances, targetFieldName);
+      const env = await performComplaintnrTest("./testfiles/complaintnr-test-process.bpmn", "ServiceTask_508AF9C8EEE3A181", instances, targetFieldName);
 
-      assert.equal((env.instanceDetails.extras.fieldContents!.target as IFieldValue).value as string, "B2018-10-003");
+      assert.equal((env.instanceDetails.extras.fieldContents![targetFieldName] as IFieldValue).value as string, "B2018-10-003");
     });
   });
 });

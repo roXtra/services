@@ -7,12 +7,6 @@ import { decodeURLSafeBase64 } from "@roxtra/processhub-sdk/lib/tools/stringtool
 import * as XLSX from "xlsx";
 import fs from "fs";
 
-export function setTableResult(environment: IServiceTaskEnvironment, name: string, value: IDataTableFieldValue): void {
-  // The caller verifies the configured name and table type with checkResultField.
-  const fields = (environment.instanceDetails.extras.fieldContents ??= {});
-  Object.defineProperty(fields, name, { value: { type: "ProcessHubDataTable", value }, enumerable: true, writable: true, configurable: true });
-}
-
 export enum DataTableErrorCode {
   FILE_ERROR = "FILE_ERROR",
   DATA_ERROR = "DATA_ERROR",
@@ -86,8 +80,12 @@ export function readFileData(
     throw new BpmnError(DataTableErrorCode.FILE_ERROR, tl(`Fehler beim Lesen der Datei: ` + String(e), language));
   }
 
-  const name = sheetName || xlsxfile.SheetNames[0];
-  const sheet = name && xlsxfile.SheetNames.includes(name) && Object.hasOwn(xlsxfile.Sheets, name) ? Reflect.get(xlsxfile.Sheets, name) : undefined;
+  let sheet: XLSX.WorkSheet;
+  if (sheetName) {
+    sheet = xlsxfile.Sheets[sheetName];
+  } else {
+    sheet = xlsxfile.Sheets[xlsxfile.SheetNames[0]];
+  }
   if (!sheet) {
     throw new BpmnError(DataTableErrorCode.SHEET_ERROR, tl(`Das Arbeitsblatt konnte nicht gefunden werden.`, language));
   }

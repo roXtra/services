@@ -43,8 +43,12 @@ export async function startinstance(environment: IServiceTaskEnvironment): Promi
   const accessToken = await environment.roxApi.getAccessTokenFromAuth(executingUserId);
 
   const oldFieldContents = environment.instanceDetails.extras.fieldContents;
-  const selectedFields = new Set(fields);
-  const newFieldContents: IFieldContentMap = Object.fromEntries(Object.entries(oldFieldContents ?? {}).filter(([name]) => selectedFields.has(name)));
+  const newFieldContents: IFieldContentMap = {};
+  if (oldFieldContents !== undefined) {
+    for (const fieldName of fields) {
+      newFieldContents[fieldName] = oldFieldContents[fieldName];
+    }
+  }
 
   const newInstance: IInstanceDetails = {
     title: "",
