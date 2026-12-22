@@ -33,7 +33,7 @@
   "devDependencies": {
     "@types/mocha": "^10.0.10",
     "@types/node": "^24.19.5",
-    "@types/oracledb": "^26.0.1",
+    "@types/oracledb": "^26.1.0",
     "@types/react": "^18.3.33",
     "@typescript/native": "npm:typescript@^7.0.2",
     "bestzip": "^4.0.5",
