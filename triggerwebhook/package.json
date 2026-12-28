@@ -35,7 +35,7 @@
     "@types/mocha": "^10.0.10",
     "@types/node": "^24.19.5",
     "@types/react": "^18.3.33",
-    "@typescript/native": "npm:typescript@^7.0.2",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "bestzip": "^4.0.5",
     "copyfiles": "^2.4.1",
     "cross-env": "^10.1.0",
