@@ -35,7 +35,6 @@
     "@types/node": "^24.19.5",
     "@types/react": "^18.3.33",
     "@types/sinon": "^22.0.2",
-    "@typescript/native": "npm:typescript@^7.1.2",
     "bestzip": "^4.0.5",
     "copyfiles": "^2.4.1",
     "cross-env": "^10.1.0",
@@ -45,7 +44,7 @@
     "oxlint-tsgolint": "^7.1.2000",
     "sinon": "^22.1.0",
     "ts-loader": "^10.0.0",
-    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript": "^7.1.2",
     "webpack": "^5.114.3",
     "webpack-cli": "^7.3.4"
   },
